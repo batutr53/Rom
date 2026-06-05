@@ -1,0 +1,65 @@
+{
+  "Name": "Default",
+  "DebugEnabled": true,
+  "Clients": [
+    {
+      "Index": 1,
+      "Name": "Client 1",
+      "IsEnabled": false,
+      "Target": {
+        "RootHwnd": 0,
+        "RenderHwnd": 0,
+        "Title": "",
+        "ProcessName": "",
+        "ProcessId": 0,
+        "ClientWidth": 0,
+        "ClientHeight": 0
+      },
+      "Hp": {
+        "Name": "HP",
+        "IsEnabled": true,
+        "Area": { "X": 10, "Y": 10, "Width": 160, "Height": 8 },
+        "ThresholdPercent": 79,
+        "HysteresisPercent": 5,
+        "Tolerance": 48,
+        "CooldownMs": 1200,
+        "Key": "F1",
+        "FullColor": { "R": 190, "G": 40, "B": 40 },
+        "EmptyColor": { "R": 45, "G": 30, "B": 30 },
+        "TriggerMode": "ThresholdPixelColor"
+      },
+      "Mp": {
+        "Name": "MP",
+        "IsEnabled": true,
+        "Area": { "X": 10, "Y": 24, "Width": 160, "Height": 8 },
+        "ThresholdPercent": 30,
+        "HysteresisPercent": 5,
+        "Tolerance": 48,
+        "CooldownMs": 1200,
+        "Key": "F2",
+        "FullColor": { "R": 45, "G": 90, "B": 210 },
+        "EmptyColor": { "R": 30, "G": 35, "B": 55 },
+        "TriggerMode": "ThresholdPixelColor"
+      },
+      "MacroSlots": [
+        { "Order": 1, "IsEnabled": true, "Key": "1", "IntervalSeconds": 1.53 },
+        { "Order": 2, "IsEnabled": false, "Key": "2", "IntervalSeconds": 15.0 },
+        { "Order": 3, "IsEnabled": false, "Key": "F3", "IntervalSeconds": 100.0 }
+      ],
+      "ClickSlots": [
+        { "Name": "Y", "IsEnabled": false, "Point": { "X": 400, "Y": 300 }, "PeriodMs": 1000 },
+        { "Name": "Extra1", "IsEnabled": false, "Point": { "X": 450, "Y": 320 }, "PeriodMs": 1500 },
+        { "Name": "Extra2", "IsEnabled": false, "Point": { "X": 500, "Y": 340 }, "PeriodMs": 2000 },
+        { "Name": "Extra3", "IsEnabled": false, "Point": { "X": 550, "Y": 360 }, "PeriodMs": 2500 }
+      ],
+      "Stats": {
+        "IsRunning": false,
+        "LastHpPercent": 0,
+        "LastMpPercent": 0,
+        "LastSampleColor": { "R": 0, "G": 0, "B": 0 },
+        "LastInputAt": "0001-01-01T00:00:00+00:00",
+        "LastMessage": "Idle"
+      }
+    }
+  ]
+}

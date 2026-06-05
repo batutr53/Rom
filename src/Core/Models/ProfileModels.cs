@@ -1,0 +1,144 @@
+namespace Rom.Core.Models;
+
+public sealed class AppProfile
+{
+    public string Name { get; set; } = "Default";
+    public bool DebugEnabled { get; set; }
+    public List<ClientProfile> Clients { get; set; } = Enumerable.Range(1, 8)
+        .Select(index => ClientProfile.CreateDefault(index))
+        .ToList();
+}
+
+public sealed class ClientProfile
+{
+    public int Index { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public bool IsEnabled { get; set; }
+    public WindowTargetSnapshot Target { get; set; } = new();
+    public BarWatcherSettings Hp { get; set; } = BarWatcherSettings.CreateHpDefault();
+    public BarWatcherSettings Mp { get; set; } = BarWatcherSettings.CreateMpDefault();
+    public List<MacroSlotSettings> MacroSlots { get; set; } = [];
+    public List<ClickSlotSettings> ClickSlots { get; set; } = [];
+    public ClientRuntimeStats Stats { get; set; } = new();
+
+    public static ClientProfile CreateDefault(int index)
+    {
+        return new ClientProfile
+        {
+            Index = index,
+            Name = $"İstemci {index}",
+            MacroSlots = Enumerable.Range(1, 8).Select(MacroSlotSettings.CreateDefault).ToList(),
+            ClickSlots =
+            [
+                new ClickSlotSettings { Name = "Y", PeriodMs = 1000 },
+                new ClickSlotSettings { Name = "Extra1", PeriodMs = 1500 },
+                new ClickSlotSettings { Name = "Extra2", PeriodMs = 2000 },
+                new ClickSlotSettings { Name = "Extra3", PeriodMs = 2500 }
+            ]
+        };
+    }
+}
+
+public sealed class WindowTargetSnapshot
+{
+    public long RootHwnd { get; set; }
+    public long RenderHwnd { get; set; }
+    public string Title { get; set; } = string.Empty;
+    public string ProcessName { get; set; } = string.Empty;
+    public int ProcessId { get; set; }
+    public int ClientWidth { get; set; }
+    public int ClientHeight { get; set; }
+
+    public bool HasTarget => RootHwnd != 0 && RenderHwnd != 0;
+
+    public void Update(WindowTarget target)
+    {
+        RootHwnd = target.RootHwnd.ToInt64();
+        RenderHwnd = target.RenderHwnd.ToInt64();
+        Title = target.Title;
+        ProcessName = target.ProcessName;
+        ProcessId = target.ProcessId;
+        ClientWidth = target.ClientSize.Width;
+        ClientHeight = target.ClientSize.Height;
+    }
+}
+
+public sealed class BarWatcherSettings
+{
+    public string Name { get; set; } = string.Empty;
+    public bool IsEnabled { get; set; }
+    public ClientRect Area { get; set; } = new(10, 10, 160, 8);
+    public int ThresholdPercent { get; set; } = 70;
+    public int HysteresisPercent { get; set; } = 5;
+    public double Tolerance { get; set; } = 48;
+    public int CooldownMs { get; set; } = 1200;
+    public string Key { get; set; } = "F1";
+    public RgbColor FullColor { get; set; } = new(190, 40, 40);
+    public RgbColor EmptyColor { get; set; } = new(45, 45, 45);
+    public BarTriggerMode TriggerMode { get; set; } = BarTriggerMode.ThresholdPixelColor;
+
+    public static BarWatcherSettings CreateHpDefault() => new()
+    {
+        Name = "HP",
+        Key = "F1",
+        FullColor = new RgbColor(190, 40, 40),
+        EmptyColor = new RgbColor(45, 30, 30),
+        ThresholdPercent = 79
+    };
+
+    public static BarWatcherSettings CreateMpDefault() => new()
+    {
+        Name = "MP",
+        Key = "F2",
+        Area = new ClientRect(10, 24, 160, 8),
+        FullColor = new RgbColor(45, 90, 210),
+        EmptyColor = new RgbColor(30, 35, 55),
+        ThresholdPercent = 30
+    };
+}
+
+public sealed class MacroSlotSettings
+{
+    public int Order { get; set; }
+    public bool IsEnabled { get; set; }
+    public string Key { get; set; } = "1";
+    public double IntervalSeconds { get; set; } = 1.5;
+
+    public static MacroSlotSettings CreateDefault(int order) => new()
+    {
+        Order = order,
+        Key = order <= 8 ? order.ToString() : "1",
+        IntervalSeconds = order
+    };
+}
+
+public sealed class ClickSlotSettings
+{
+    public string Name { get; set; } = "Click";
+    public bool IsEnabled { get; set; }
+    public ClientPoint Point { get; set; } = ClientPoint.Empty;
+    public int PeriodMs { get; set; } = 1000;
+}
+
+public sealed class ClientRuntimeStats
+{
+    public bool IsRunning { get; set; }
+    public double LastHpPercent { get; set; }
+    public double LastMpPercent { get; set; }
+    public RgbColor LastSampleColor { get; set; }
+    public DateTimeOffset LastInputAt { get; set; }
+    public string LastMessage { get; set; } = "Boşta";
+}
+
+public enum BarTriggerMode
+{
+    FillPercent,
+    ThresholdPixelColor
+}
+
+public enum InputDispatchMode
+{
+    PostMessage,
+    SendMessage,
+    ForegroundSendInput
+}
