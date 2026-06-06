@@ -19,13 +19,14 @@ public sealed class PartyMemberHealSettings
     private static readonly string[] DefaultKeys = ["Q", "W", "E", "R", "T", "Y", "U", "I"];
 
     public int Index { get; set; }
-    public bool IsEnabled { get; set; } = true;
+    public bool IsEnabled { get; set; }
     public string SelectKey { get; set; } = "Q";
-    public ClientRect Area { get; set; } = new(20, 20, 120, 8);
+    public ClientRect Area { get; set; } = ClientRect.Empty;
     public RgbColor ReferenceColor { get; set; } = new(190, 40, 40);
     public double ColorTolerance { get; set; } = 48;
     public int ThresholdPercent { get; set; }
     public int MinRepeatHealDelayMs { get; set; } = 900;
+    public int Priority { get; set; } = 100;
 
     public static List<PartyMemberHealSettings> CreateDefaults()
     {
@@ -34,7 +35,9 @@ public sealed class PartyMemberHealSettings
             {
                 Index = index,
                 SelectKey = DefaultKeys[index - 1],
-                Area = new ClientRect(20, 18 + ((index - 1) * 18), 120, 8)
+                IsEnabled = false,
+                Area = ClientRect.Empty,
+                Priority = 100 - index
             })
             .ToList();
     }
@@ -56,9 +59,10 @@ public sealed class PartyBuffSettings
     public string BuffKey { get; set; } = "6";
     public string AcKey { get; set; } = "1";
     public int IntervalSeconds { get; set; } = 30;
+    public double CycleIntervalMinutes { get; set; } = 15;
     public int SelectionDelayMs { get; set; } = 140;
-    public int BuffCastDelayMs { get; set; } = 2500;
-    public int AcCastDelayMs { get; set; } = 2500;
+    public int BuffCastDelayMs { get; set; } = 3500;
+    public int AcCastDelayMs { get; set; } = 3500;
     public int GlobalPauseBetweenMembersMs { get; set; } = 80;
     public PartyBuffMode Mode { get; set; } = PartyBuffMode.BuffAndAc;
     public List<PartyBuffMemberSettings> Members { get; set; } = PartyBuffMemberSettings.CreateDefaults();
@@ -69,7 +73,7 @@ public sealed class PartyBuffMemberSettings
     private static readonly string[] DefaultKeys = ["Q", "W", "E", "R", "T", "Y", "U", "I"];
 
     public int Index { get; set; }
-    public bool IsEnabled { get; set; } = true;
+    public bool IsEnabled { get; set; }
     public string SelectKey { get; set; } = "Q";
 
     public static List<PartyBuffMemberSettings> CreateDefaults()
@@ -78,6 +82,7 @@ public sealed class PartyBuffMemberSettings
             .Select(index => new PartyBuffMemberSettings
             {
                 Index = index,
+                IsEnabled = false,
                 SelectKey = DefaultKeys[index - 1]
             })
             .ToList();

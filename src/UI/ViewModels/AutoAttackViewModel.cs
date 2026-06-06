@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Windows.Threading;
 using System.Windows.Input;
 using Rom.Core.Models;
 
@@ -6,6 +7,8 @@ namespace Rom.UI.ViewModels;
 
 public sealed class AutoAttackViewModel : ObservableObject
 {
+    private readonly DispatcherTimer _runtimeTimer;
+
     public AutoAttackViewModel(AutoAttackSettings model)
     {
         Model = model;
@@ -13,6 +16,12 @@ public sealed class AutoAttackViewModel : ObservableObject
         TargetMobs = new ObservableCollection<TargetMobViewModel>(model.TargetMobs.Select(mob => new TargetMobViewModel(mob)));
         AddSkillCommand = new RelayCommand(AddSkill);
         AddTargetMobCommand = new RelayCommand(AddTargetMob);
+        _runtimeTimer = new DispatcherTimer
+        {
+            Interval = TimeSpan.FromMilliseconds(250)
+        };
+        _runtimeTimer.Tick += (_, _) => RefreshRuntime();
+        _runtimeTimer.Start();
     }
 
     public AutoAttackSettings Model { get; }
@@ -20,7 +29,6 @@ public sealed class AutoAttackViewModel : ObservableObject
     public ObservableCollection<TargetMobViewModel> TargetMobs { get; }
     public ICommand AddSkillCommand { get; }
     public ICommand AddTargetMobCommand { get; }
-
     public bool IsEnabled
     {
         get => Model.IsEnabled;
@@ -31,6 +39,45 @@ public sealed class AutoAttackViewModel : ObservableObject
     {
         get => Model.TargetAcquireKey;
         set { if (Model.TargetAcquireKey != value) { Model.TargetAcquireKey = value; OnPropertyChanged(); } }
+    }
+
+    public AutoAttackExecutionMode ExecutionMode
+    {
+        get => Model.ExecutionMode;
+        set
+        {
+            if (Model.ExecutionMode != value)
+            {
+                Model.ExecutionMode = value;
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(IsSequentialMode));
+                OnPropertyChanged(nameof(IsComboMode));
+            }
+        }
+    }
+
+    public bool IsSequentialMode
+    {
+        get => Model.ExecutionMode == AutoAttackExecutionMode.Sirali;
+        set
+        {
+            if (value)
+            {
+                ExecutionMode = AutoAttackExecutionMode.Sirali;
+            }
+        }
+    }
+
+    public bool IsComboMode
+    {
+        get => Model.ExecutionMode == AutoAttackExecutionMode.Combo;
+        set
+        {
+            if (value)
+            {
+                ExecutionMode = AutoAttackExecutionMode.Combo;
+            }
+        }
     }
 
     public bool IsTargetAcquireEnabled
@@ -93,6 +140,62 @@ public sealed class AutoAttackViewModel : ObservableObject
         set { if (Model.AttackTickMs != value) { Model.AttackTickMs = Math.Max(50, value); OnPropertyChanged(); } }
     }
 
+    public int BasicAttackRandomJitterMs
+    {
+        get => Model.BasicAttackRandomJitterMs;
+        set { if (Model.BasicAttackRandomJitterMs != value) { Model.BasicAttackRandomJitterMs = Math.Max(0, value); OnPropertyChanged(); } }
+    }
+
+    public string BasicAttackRemainingText
+    {
+        get
+        {
+            if (Model.BasicAttackNextDueAt is not { } dueAt)
+            {
+                return "-";
+            }
+
+            var remaining = dueAt - DateTimeOffset.UtcNow;
+            if (remaining <= TimeSpan.Zero)
+            {
+                return "Hazir";
+            }
+
+            return remaining.TotalSeconds >= 10
+                ? $"{remaining.TotalSeconds:F0}s"
+                : $"{remaining.TotalSeconds:F1}s";
+        }
+    }
+
+    public void RefreshFromModel()
+    {
+        OnPropertyChanged(nameof(IsEnabled));
+        OnPropertyChanged(nameof(TargetAcquireKey));
+        OnPropertyChanged(nameof(ExecutionMode));
+        OnPropertyChanged(nameof(IsSequentialMode));
+        OnPropertyChanged(nameof(IsComboMode));
+        OnPropertyChanged(nameof(IsTargetAcquireEnabled));
+        OnPropertyChanged(nameof(IsOcrEnabled));
+        OnPropertyChanged(nameof(OcrIntervalMs));
+        OnPropertyChanged(nameof(BasicAttackKey));
+        OnPropertyChanged(nameof(TargetRefreshIntervalMs));
+        OnPropertyChanged(nameof(AttackTickMs));
+        OnPropertyChanged(nameof(BasicAttackRandomJitterMs));
+        OnPropertyChanged(nameof(BasicAttackRemainingText));
+
+        Skills.Clear();
+        foreach (var skill in Model.Skills)
+        {
+            Skills.Add(new AttackSkillViewModel(skill));
+        }
+
+        TargetMobs.Clear();
+        foreach (var mob in Model.TargetMobs)
+        {
+            TargetMobs.Add(new TargetMobViewModel(mob));
+        }
+    }
+
     private void AddSkill()
     {
         var order = Model.Skills.Count + 1;
@@ -127,5 +230,15 @@ public sealed class AutoAttackViewModel : ObservableObject
         OnPropertyChanged(nameof(TargetNameY));
         OnPropertyChanged(nameof(TargetNameWidth));
         OnPropertyChanged(nameof(TargetNameHeight));
+    }
+
+    private void RefreshRuntime()
+    {
+        foreach (var skill in Skills)
+        {
+            skill.RefreshRuntime();
+        }
+
+        OnPropertyChanged(nameof(BasicAttackRemainingText));
     }
 }

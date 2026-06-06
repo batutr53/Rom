@@ -113,6 +113,8 @@ public sealed class JsonProfileStore : IProfileStore
 
             client.PartyHeal.Members ??= PartyMemberHealSettings.CreateDefaults();
             client.PartyBuff.Members ??= PartyBuffMemberSettings.CreateDefaults();
+            ClearLegacyDefaultPartyHealMembers(client.PartyHeal);
+            ClearLegacyDefaultPartyBuffMembers(client.PartyBuff);
             EnsurePartyHealMembers(client.PartyHeal);
             EnsurePartyBuffMembers(client.PartyBuff);
         }
@@ -132,6 +134,7 @@ public sealed class JsonProfileStore : IProfileStore
 
         settings.TargetRefreshIntervalMs = Math.Max(100, settings.TargetRefreshIntervalMs);
         settings.AttackTickMs = Math.Max(50, settings.AttackTickMs);
+        settings.BasicAttackRandomJitterMs = Math.Max(0, settings.BasicAttackRandomJitterMs);
         settings.OcrIntervalMs = Math.Max(100, settings.OcrIntervalMs);
         if (settings.TargetNameArea.IsEmpty)
         {
@@ -158,6 +161,7 @@ public sealed class JsonProfileStore : IProfileStore
             }
 
             skill.CooldownMs = Math.Max(50, skill.CooldownMs);
+            skill.RandomJitterMs = Math.Max(0, skill.RandomJitterMs);
             skill.Priority = Math.Clamp(skill.Priority, 1, 1000);
         }
     }
@@ -191,7 +195,8 @@ public sealed class JsonProfileStore : IProfileStore
             ReferenceColor = member.ReferenceColor,
             ColorTolerance = member.ColorTolerance,
             ThresholdPercent = member.ThresholdPercent,
-            MinRepeatHealDelayMs = member.MinRepeatHealDelayMs
+            MinRepeatHealDelayMs = member.MinRepeatHealDelayMs,
+            Priority = member.Priority
         }).ToList();
     }
 
@@ -201,6 +206,7 @@ public sealed class JsonProfileStore : IProfileStore
         target.BuffKey = source.BuffKey;
         target.AcKey = source.AcKey;
         target.IntervalSeconds = source.IntervalSeconds;
+        target.CycleIntervalMinutes = source.CycleIntervalMinutes;
         target.SelectionDelayMs = source.SelectionDelayMs;
         target.BuffCastDelayMs = source.BuffCastDelayMs;
         target.AcCastDelayMs = source.AcCastDelayMs;
@@ -228,11 +234,56 @@ public sealed class JsonProfileStore : IProfileStore
             {
                 member.SelectKey = defaults[Math.Clamp(member.Index - 1, 0, 7)].SelectKey;
             }
+
+            if (member.Priority == 0)
+            {
+                member.Priority = defaults[Math.Clamp(member.Index - 1, 0, 7)].Priority;
+            }
+        }
+    }
+
+    private static void ClearLegacyDefaultPartyHealMembers(PartyHealSettings settings)
+    {
+        var members = settings.Members.Take(8).ToList();
+        if (members.Count == 0)
+        {
+            return;
+        }
+
+        var allLegacyEnabled = members.All(member => member.IsEnabled && IsDefaultSelectKey(member.Index, member.SelectKey));
+        foreach (var member in members)
+        {
+            if (IsLegacyDefaultHealArea(member))
+            {
+                member.Area = ClientRect.Empty;
+            }
+
+            if (allLegacyEnabled)
+            {
+                member.IsEnabled = false;
+            }
         }
     }
 
     private static void EnsurePartyBuffMembers(PartyBuffSettings settings)
     {
+        if (settings.CycleIntervalMinutes <= 0)
+        {
+            settings.CycleIntervalMinutes = settings.IntervalSeconds > 0
+                ? Math.Max(1, settings.IntervalSeconds / 60.0)
+                : 15;
+        }
+
+        if (settings.BuffCastDelayMs <= 0 || settings.BuffCastDelayMs == 2500)
+        {
+            settings.BuffCastDelayMs = 3500;
+        }
+
+        if (settings.AcCastDelayMs <= 0 || settings.AcCastDelayMs == 2500)
+        {
+            settings.AcCastDelayMs = 3500;
+        }
+
         var defaults = PartyBuffMemberSettings.CreateDefaults();
         for (var index = settings.Members.Count + 1; index <= 8; index++)
         {
@@ -246,5 +297,35 @@ public sealed class JsonProfileStore : IProfileStore
                 member.SelectKey = defaults[Math.Clamp(member.Index - 1, 0, 7)].SelectKey;
             }
         }
+    }
+
+    private static void ClearLegacyDefaultPartyBuffMembers(PartyBuffSettings settings)
+    {
+        var members = settings.Members.Take(8).ToList();
+        if (members.Count == 0)
+        {
+            return;
+        }
+
+        if (members.All(member => member.IsEnabled && IsDefaultSelectKey(member.Index, member.SelectKey)))
+        {
+            foreach (var member in members)
+            {
+                member.IsEnabled = false;
+            }
+        }
+    }
+
+    private static bool IsDefaultSelectKey(int index, string key)
+    {
+        var defaults = PartyBuffMemberSettings.CreateDefaults();
+        var safeIndex = Math.Clamp(index - 1, 0, defaults.Count - 1);
+        return string.Equals(key, defaults[safeIndex].SelectKey, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool IsLegacyDefaultHealArea(PartyMemberHealSettings member)
+    {
+        var expected = new ClientRect(20, 18 + ((Math.Clamp(member.Index, 1, 8) - 1) * 18), 120, 8);
+        return member.Area == expected;
     }
 }

@@ -88,6 +88,22 @@ public sealed class PartyBuffViewModel : ObservableObject
         }
     }
 
+    public double CycleIntervalMinutes
+    {
+        get => Settings.CycleIntervalMinutes;
+        set
+        {
+            var normalized = Math.Max(0.1, value);
+            if (Math.Abs(Settings.CycleIntervalMinutes - normalized) > 0.001)
+            {
+                Settings.CycleIntervalMinutes = normalized;
+                Settings.IntervalSeconds = (int)Math.Round(normalized * 60);
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(IntervalSeconds));
+            }
+        }
+    }
+
     public int SelectionDelayMs
     {
         get => Settings.SelectionDelayMs;
@@ -114,6 +130,21 @@ public sealed class PartyBuffViewModel : ObservableObject
         }
     }
 
+    public double BuffCastSeconds
+    {
+        get => Settings.BuffCastDelayMs / 1000.0;
+        set
+        {
+            var ms = (int)Math.Round(Math.Max(0, value) * 1000);
+            if (Settings.BuffCastDelayMs != ms)
+            {
+                Settings.BuffCastDelayMs = ms;
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(BuffCastDelayMs));
+            }
+        }
+    }
+
     public int AcCastDelayMs
     {
         get => Settings.AcCastDelayMs;
@@ -123,6 +154,40 @@ public sealed class PartyBuffViewModel : ObservableObject
             {
                 Settings.AcCastDelayMs = value;
                 OnPropertyChanged();
+            }
+        }
+    }
+
+    public double AcCastSeconds
+    {
+        get => Settings.AcCastDelayMs / 1000.0;
+        set
+        {
+            var ms = (int)Math.Round(Math.Max(0, value) * 1000);
+            if (Settings.AcCastDelayMs != ms)
+            {
+                Settings.AcCastDelayMs = ms;
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(AcCastDelayMs));
+            }
+        }
+    }
+
+    public double SkillCooldownSeconds
+    {
+        get => Math.Max(Settings.BuffCastDelayMs, Settings.AcCastDelayMs) / 1000.0;
+        set
+        {
+            var ms = (int)Math.Round(Math.Max(0, value) * 1000);
+            if (Settings.BuffCastDelayMs != ms || Settings.AcCastDelayMs != ms)
+            {
+                Settings.BuffCastDelayMs = ms;
+                Settings.AcCastDelayMs = ms;
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(BuffCastDelayMs));
+                OnPropertyChanged(nameof(BuffCastSeconds));
+                OnPropertyChanged(nameof(AcCastDelayMs));
+                OnPropertyChanged(nameof(AcCastSeconds));
             }
         }
     }
@@ -161,13 +226,34 @@ public sealed class PartyBuffViewModel : ObservableObject
 
     public async Task StopAsync()
     {
-        await _service.StopAsync().ConfigureAwait(false);
+        await _service.StopAsync().ConfigureAwait(true);
         UpdateRunning(false);
     }
 
     public void NotifyTargetChanged()
     {
         OnPropertyChanged(nameof(LastMessage));
+    }
+
+    public void RefreshFromModel()
+    {
+        OnPropertyChanged(nameof(IsEnabled));
+        OnPropertyChanged(nameof(BuffKey));
+        OnPropertyChanged(nameof(AcKey));
+        OnPropertyChanged(nameof(IntervalSeconds));
+        OnPropertyChanged(nameof(CycleIntervalMinutes));
+        OnPropertyChanged(nameof(SelectionDelayMs));
+        OnPropertyChanged(nameof(BuffCastDelayMs));
+        OnPropertyChanged(nameof(BuffCastSeconds));
+        OnPropertyChanged(nameof(AcCastDelayMs));
+        OnPropertyChanged(nameof(AcCastSeconds));
+        OnPropertyChanged(nameof(SkillCooldownSeconds));
+        OnPropertyChanged(nameof(Mode));
+        Members.Clear();
+        foreach (var member in Settings.Members.OrderBy(m => m.Index).Take(8))
+        {
+            Members.Add(new PartyBuffMemberViewModel(member));
+        }
     }
 
     private void Start()
@@ -199,6 +285,13 @@ public sealed class PartyBuffViewModel : ObservableObject
 
     private void UpdateRunning(bool running)
     {
+        var dispatcher = Application.Current?.Dispatcher;
+        if (dispatcher is not null && !dispatcher.CheckAccess())
+        {
+            dispatcher.Invoke(() => UpdateRunning(running));
+            return;
+        }
+
         IsRunning = running;
     }
 }

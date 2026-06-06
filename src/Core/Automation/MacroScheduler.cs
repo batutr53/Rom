@@ -9,13 +9,13 @@ public sealed class MacroScheduler
         return !_dueAt.TryGetValue(id, out var dueAt) || now >= dueAt;
     }
 
-    public void ScheduleNext(string id, DateTimeOffset now, TimeSpan interval)
+    public DateTimeOffset ScheduleNext(string id, DateTimeOffset now, TimeSpan interval)
     {
         var safeInterval = interval < TimeSpan.FromMilliseconds(50) ? TimeSpan.FromMilliseconds(50) : interval;
         if (!_dueAt.TryGetValue(id, out var dueAt))
         {
             _dueAt[id] = now.Add(safeInterval);
-            return;
+            return _dueAt[id];
         }
 
         var next = dueAt.Add(safeInterval);
@@ -25,6 +25,7 @@ public sealed class MacroScheduler
         }
 
         _dueAt[id] = next;
+        return next;
     }
 
     public void Reset(string id)

@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Rom.Core.Models;
 
 public enum ActionIntentType
@@ -34,6 +36,7 @@ public sealed class ActionIntent
 public sealed class AutoAttackSettings
 {
     public bool IsEnabled { get; set; }
+    public AutoAttackExecutionMode ExecutionMode { get; set; } = AutoAttackExecutionMode.Combo;
     public bool IsTargetAcquireEnabled { get; set; } = true;
     public bool IsOcrEnabled { get; set; }
     public ClientRect TargetNameArea { get; set; } = new(300, 80, 220, 28);
@@ -42,8 +45,18 @@ public sealed class AutoAttackSettings
     public string BasicAttackKey { get; set; } = "R";
     public int TargetRefreshIntervalMs { get; set; } = 1500;
     public int AttackTickMs { get; set; } = 100;
+    public int BasicAttackRandomJitterMs { get; set; }
     public List<AttackSkillSettings> Skills { get; set; } = [];
     public List<TargetMobSettings> TargetMobs { get; set; } = [];
+
+    [JsonIgnore]
+    public DateTimeOffset? BasicAttackNextDueAt { get; set; }
+}
+
+public enum AutoAttackExecutionMode
+{
+    Sirali,
+    Combo
 }
 
 public sealed class AttackSkillSettings
@@ -52,9 +65,16 @@ public sealed class AttackSkillSettings
     public string Key { get; set; } = "1";
     public bool IsEnabled { get; set; }
     public int CooldownMs { get; set; } = 6000;
+    public int RandomJitterMs { get; set; }
     public int CastMs { get; set; } = 800;
     public int Priority { get; set; } = 100;
     public bool RequiresTarget { get; set; } = true;
+
+    [JsonIgnore]
+    public DateTimeOffset? NextDueAt { get; set; }
+
+    [JsonIgnore]
+    public DateTimeOffset? LastExecutedAt { get; set; }
 }
 
 public sealed class TargetMobSettings

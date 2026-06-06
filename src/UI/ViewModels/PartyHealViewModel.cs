@@ -154,13 +154,33 @@ public sealed class PartyHealViewModel : ObservableObject
 
     public async Task StopAsync()
     {
-        await _service.StopAsync().ConfigureAwait(false);
+        await _service.StopAsync().ConfigureAwait(true);
         UpdateRunning(false);
     }
 
     public void NotifyTargetChanged()
     {
         OnPropertyChanged(nameof(LastMessage));
+    }
+
+    public void RefreshFromModel()
+    {
+        OnPropertyChanged(nameof(IsEnabled));
+        OnPropertyChanged(nameof(HealKey));
+        OnPropertyChanged(nameof(GlobalThresholdPercent));
+        OnPropertyChanged(nameof(ScanIntervalMs));
+        OnPropertyChanged(nameof(SelectionDelayMs));
+        OnPropertyChanged(nameof(HealCooldownMs));
+        Members.Clear();
+        foreach (var member in Settings.Members.OrderBy(m => m.Index).Take(8))
+        {
+            PartyMemberHealViewModel? vm = null;
+            vm = new PartyMemberHealViewModel(
+                member,
+                new AsyncRelayCommand(() => PickAreaAsync(vm!)),
+                new AsyncRelayCommand(() => TestReadAsync(vm!)));
+            Members.Add(vm);
+        }
     }
 
     private void Start()
@@ -200,6 +220,17 @@ public sealed class PartyHealViewModel : ObservableObject
     {
         if (!TryResolveTarget(out var target))
         {
+            return Task.CompletedTask;
+        }
+
+        if (member.Model.Area.IsEmpty)
+        {
+            member.UpdateStatus(new PartyMemberHpStatus
+            {
+                Index = member.Index,
+                Status = "Alan sec"
+            });
+            LastMessage = $"Uye {member.Index} icin alan sec";
             return Task.CompletedTask;
         }
 
@@ -262,6 +293,13 @@ public sealed class PartyHealViewModel : ObservableObject
 
     private void UpdateRunning(bool running)
     {
+        var dispatcher = Application.Current?.Dispatcher;
+        if (dispatcher is not null && !dispatcher.CheckAccess())
+        {
+            dispatcher.Invoke(() => UpdateRunning(running));
+            return;
+        }
+
         IsRunning = running;
     }
 }

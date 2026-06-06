@@ -124,6 +124,19 @@ public sealed class PartyMemberHealViewModel : ObservableObject
         }
     }
 
+    public int Priority
+    {
+        get => Model.Priority;
+        set
+        {
+            if (Model.Priority != value)
+            {
+                Model.Priority = value;
+                OnPropertyChanged();
+            }
+        }
+    }
+
     public int CurrentHpPercent
     {
         get => _currentHpPercent;

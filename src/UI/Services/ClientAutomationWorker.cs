@@ -73,9 +73,9 @@ public sealed class ClientAutomationWorker
         var clickScheduler = new MacroScheduler();
         var cooldowns = new CooldownManager();
         var selfSustain = new SelfSustainPolicy(cooldowns);
-        var autoAttack = new AutoAttackPolicy(cooldowns);
         var targetAcquireScheduler = new MacroScheduler();
         var targetOcrScheduler = new MacroScheduler();
+        var attackScheduler = new MacroScheduler();
 
         var stats = profile.Stats;
         stats.IsRunning = true;
@@ -98,13 +98,13 @@ public sealed class ClientAutomationWorker
                 var highPriorityAction = await RunBarsAsync(profile, target, stats, selfSustain, now, cancellationToken).ConfigureAwait(false);
                 if (!highPriorityAction)
                 {
-                    await RunAutoAttackAsync(target, profile.AutoAttack, autoAttack, targetAcquireScheduler, targetOcrScheduler, stats, now, cancellationToken).ConfigureAwait(false);
+                    await RunAutoAttackAsync(target, profile.AutoAttack, attackScheduler, targetAcquireScheduler, targetOcrScheduler, stats, now, cancellationToken).ConfigureAwait(false);
                     await RunMacrosAsync(target, profile.MacroSlots, macroScheduler, now, cancellationToken).ConfigureAwait(false);
                     await RunClicksAsync(target, profile.ClickSlots, clickScheduler, now, cancellationToken).ConfigureAwait(false);
                 }
 
                 onStats(stats);
-                await Task.Delay(30, cancellationToken).ConfigureAwait(false);
+                await Task.Delay(GetLoopDelay(profile.PerformanceMode), cancellationToken).ConfigureAwait(false);
             }
         }
         catch (OperationCanceledException)
@@ -184,7 +184,7 @@ public sealed class ClientAutomationWorker
     private async Task RunAutoAttackAsync(
         WindowTarget target,
         AutoAttackSettings settings,
-        AutoAttackPolicy policy,
+        MacroScheduler attackScheduler,
         MacroScheduler targetAcquireScheduler,
         MacroScheduler targetOcrScheduler,
         ClientRuntimeStats stats,
@@ -221,27 +221,79 @@ public sealed class ClientAutomationWorker
             targetAcquireScheduler.ScheduleNext("AUTO_TARGET", now, TimeSpan.FromMilliseconds(Math.Max(100, settings.TargetRefreshIntervalMs)));
             stats.LastInputAt = now;
             stats.LastMessage = $"Hedef sec -> {settings.TargetAcquireKey}";
+        }
+
+        var dueSkills = settings.Skills
+            .Where(skill => skill.IsEnabled && !string.IsNullOrWhiteSpace(skill.Key))
+            .Where(skill => attackScheduler.IsDue(GetSkillScheduleId(skill), now))
+            .OrderByDescending(skill => skill.Priority)
+            .ThenBy(skill => skill.Name, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        if (dueSkills.Count > 0)
+        {
+            var selectedSkills = settings.ExecutionMode == AutoAttackExecutionMode.Combo
+                ? dueSkills
+                : [dueSkills[0]];
+
+            foreach (var skill in selectedSkills)
+            {
+                await _input.SendKeyAsync(target, skill.Key, InputActionPriority.Low, cancellationToken).ConfigureAwait(false);
+                skill.LastExecutedAt = DateTimeOffset.UtcNow;
+                skill.NextDueAt = attackScheduler.ScheduleNext(GetSkillScheduleId(skill), now, ResolveAttackInterval(skill.CooldownMs, skill.RandomJitterMs));
+                stats.LastInputAt = DateTimeOffset.UtcNow;
+                stats.LastMessage = $"{skill.Name} -> {skill.Key}";
+
+                if (skill.CastMs > 0)
+                {
+                    await Task.Delay(Math.Max(0, skill.CastMs), cancellationToken).ConfigureAwait(false);
+                }
+            }
+
             return;
         }
 
-        var targetStatus = new TargetStatus
+        if (settings.IsTargetAcquireEnabled && targetAcquireScheduler.IsDue("AUTO_TARGET", now))
         {
-            Exists = true,
-            IsValid = true,
-            IsInRange = true
+            return;
+        }
+
+        if (!string.IsNullOrWhiteSpace(settings.BasicAttackKey) && attackScheduler.IsDue("AUTO_BASIC_ATTACK", now))
+        {
+            await _input.SendKeyAsync(target, settings.BasicAttackKey, InputActionPriority.Low, cancellationToken).ConfigureAwait(false);
+            settings.BasicAttackNextDueAt = attackScheduler.ScheduleNext("AUTO_BASIC_ATTACK", now, ResolveAttackInterval(settings.AttackTickMs, settings.BasicAttackRandomJitterMs));
+            stats.LastInputAt = DateTimeOffset.UtcNow;
+            stats.LastMessage = $"Temel atak -> {settings.BasicAttackKey}";
+            return;
+        }
+    }
+
+    private static string GetSkillScheduleId(AttackSkillSettings skill)
+    {
+        return $"AUTO_SKILL_{skill.Name}_{skill.Key}";
+    }
+
+    private static int GetLoopDelay(ClientPerformanceMode mode)
+    {
+        return mode switch
+        {
+            ClientPerformanceMode.HizliTepki => 18,
+            ClientPerformanceMode.DusukYuk => 60,
+            _ => 30
         };
-        var intent = policy.Evaluate(settings, targetStatus, now);
-        intent = _intentResolver.Resolve([intent], now, hasCastLock: false);
-        if (intent.Type == ActionIntentType.None || string.IsNullOrWhiteSpace(intent.Key))
+    }
+
+    private static TimeSpan ResolveAttackInterval(int baseMs, int jitterMs)
+    {
+        var safeBase = Math.Max(50, baseMs);
+        var safeJitter = Math.Max(0, jitterMs);
+        if (safeJitter == 0)
         {
-            return;
+            return TimeSpan.FromMilliseconds(safeBase);
         }
 
-        await _input.SendKeyAsync(target, intent.Key, InputActionPriority.Low, cancellationToken).ConfigureAwait(false);
-        policy.MarkExecuted(intent, now);
-        _intentResolver.MarkExecuted(intent, now);
-        stats.LastInputAt = now;
-        stats.LastMessage = $"{intent.Reason} -> {intent.Key}";
+        var offset = Random.Shared.Next(-safeJitter, safeJitter + 1);
+        return TimeSpan.FromMilliseconds(Math.Max(50, safeBase + offset));
     }
 
     private async Task<bool> EvaluateTargetNameAsync(
@@ -290,7 +342,55 @@ public sealed class ClientAutomationWorker
         return allowedNames
             .Select(NormalizeName)
             .Where(name => name.Length > 0)
-            .Any(name => read.Contains(name, StringComparison.OrdinalIgnoreCase) || name.Contains(read, StringComparison.OrdinalIgnoreCase));
+            .Any(name => IsLikelyMatch(read, name));
+    }
+
+    private static bool IsLikelyMatch(string read, string expected)
+    {
+        if (read.Contains(expected, StringComparison.OrdinalIgnoreCase) || expected.Contains(read, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        var distance = ComputeLevenshteinDistance(read, expected);
+        var allowedDistance = Math.Max(1, Math.Min(3, expected.Length / 4));
+        return distance <= allowedDistance;
+    }
+
+    private static int ComputeLevenshteinDistance(string source, string target)
+    {
+        if (source.Length == 0)
+        {
+            return target.Length;
+        }
+
+        if (target.Length == 0)
+        {
+            return source.Length;
+        }
+
+        var costs = new int[target.Length + 1];
+        for (var j = 0; j <= target.Length; j++)
+        {
+            costs[j] = j;
+        }
+
+        for (var i = 1; i <= source.Length; i++)
+        {
+            var previousDiagonal = costs[0];
+            costs[0] = i;
+            for (var j = 1; j <= target.Length; j++)
+            {
+                var previous = costs[j];
+                var substitutionCost = source[i - 1] == target[j - 1] ? 0 : 1;
+                costs[j] = Math.Min(
+                    Math.Min(costs[j] + 1, costs[j - 1] + 1),
+                    previousDiagonal + substitutionCost);
+                previousDiagonal = previous;
+            }
+        }
+
+        return costs[target.Length];
     }
 
     private static string NormalizeName(string value)

@@ -97,14 +97,24 @@ public sealed class PartyBuffService : IPartyBuffService
                     continue;
                 }
 
-                foreach (var member in settings.Members.OrderBy(m => m.Index).Take(8))
+                var orderedMembers = settings.Members.OrderBy(m => m.Index).Take(8).ToList();
+                var enabledMembers = orderedMembers.Where(member => member.IsEnabled).ToList();
+                foreach (var member in orderedMembers.Where(member => !member.IsEnabled))
                 {
                     var state = runtime[member.Index];
-                    if (!member.IsEnabled)
-                    {
-                        state.Status.Status = "Kapali";
-                        continue;
-                    }
+                    state.Status.Status = "Kapali";
+                }
+
+                if (enabledMembers.Count == 0)
+                {
+                    EmitUpdate(runtime, "Aktif parti uyesi yok", onUpdate);
+                    await Task.Delay(1000, cancellationToken).ConfigureAwait(false);
+                    continue;
+                }
+
+                foreach (var member in enabledMembers)
+                {
+                    var state = runtime[member.Index];
 
                     if (string.IsNullOrWhiteSpace(member.SelectKey))
                     {
@@ -126,21 +136,30 @@ public sealed class PartyBuffService : IPartyBuffService
                             if (settings.Mode is PartyBuffMode.BuffAndAc or PartyBuffMode.OnlyBuff)
                             {
                                 await _input.SendKeyAsync(target, settings.BuffKey, ct).ConfigureAwait(false);
-                                await Task.Delay(Math.Max(0, settings.BuffCastDelayMs), ct).ConfigureAwait(false);
-                            }
-
-                            if (settings.Mode is PartyBuffMode.BuffAndAc or PartyBuffMode.OnlyAc)
-                            {
-                                await _input.SendKeyAsync(target, settings.AcKey, ct).ConfigureAwait(false);
-                                await Task.Delay(Math.Max(0, settings.AcCastDelayMs), ct).ConfigureAwait(false);
-                            }
-
-                            if (settings.GlobalPauseBetweenMembersMs > 0)
-                            {
-                                await Task.Delay(settings.GlobalPauseBetweenMembersMs, ct).ConfigureAwait(false);
                             }
                         },
                         cancellationToken).ConfigureAwait(false);
+
+                    if (settings.Mode is PartyBuffMode.BuffAndAc or PartyBuffMode.OnlyBuff)
+                    {
+                        await Task.Delay(Math.Max(0, settings.BuffCastDelayMs), cancellationToken).ConfigureAwait(false);
+                    }
+
+                    if (settings.Mode is PartyBuffMode.BuffAndAc or PartyBuffMode.OnlyAc)
+                    {
+                        await _queue.EnqueueAsync(
+                            $"party-ac-{member.Index}",
+                            InputActionPriority.Normal,
+                            ct => _input.SendKeyAsync(target, settings.AcKey, ct),
+                            cancellationToken).ConfigureAwait(false);
+
+                        await Task.Delay(Math.Max(0, settings.AcCastDelayMs), cancellationToken).ConfigureAwait(false);
+                    }
+
+                    if (settings.GlobalPauseBetweenMembersMs > 0)
+                    {
+                        await Task.Delay(settings.GlobalPauseBetweenMembersMs, cancellationToken).ConfigureAwait(false);
+                    }
 
                     var completedAt = DateTimeOffset.UtcNow;
                     if (settings.Mode is PartyBuffMode.BuffAndAc or PartyBuffMode.OnlyBuff)
@@ -157,9 +176,9 @@ public sealed class PartyBuffService : IPartyBuffService
                     EmitUpdate(runtime, $"Uye {member.Index} tamamlandi", onUpdate);
                 }
 
-                var waitSeconds = Math.Max(1, settings.IntervalSeconds);
-                EmitUpdate(runtime, $"Dongu tamamlandi, {waitSeconds} sn bekleniyor", onUpdate);
-                await Task.Delay(TimeSpan.FromSeconds(waitSeconds), cancellationToken).ConfigureAwait(false);
+                var waitMinutes = Math.Max(0.1, settings.CycleIntervalMinutes);
+                EmitUpdate(runtime, $"Dongu tamamlandi, {waitMinutes:0.##} dk bekleniyor", onUpdate);
+                await Task.Delay(TimeSpan.FromMinutes(waitMinutes), cancellationToken).ConfigureAwait(false);
             }
         }
         catch (OperationCanceledException)

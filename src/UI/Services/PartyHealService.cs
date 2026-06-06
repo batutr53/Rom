@@ -104,9 +104,11 @@ public sealed class PartyHealService : IPartyHealService
                 PartyMemberHealSettings? candidate = null;
                 HealRuntimeState? candidateState = null;
                 var candidatePercent = int.MaxValue;
+                var needsAreaSelection = false;
+                var hasEnabledMember = false;
 
                 using var frame = _capture.Capture(target);
-                foreach (var member in settings.Members.OrderBy(m => m.Index).Take(8))
+                foreach (var member in settings.Members.OrderByDescending(m => m.Priority).ThenBy(m => m.Index).Take(8))
                 {
                     var state = runtime[member.Index];
                     if (!member.IsEnabled)
@@ -117,11 +119,13 @@ public sealed class PartyHealService : IPartyHealService
                         continue;
                     }
 
+                    hasEnabledMember = true;
                     if (!IsMemberValid(member))
                     {
                         state.Status.CurrentHpPercent = 0;
                         state.Status.IsBelowThreshold = false;
-                        state.Status.Status = "Alan hatasi";
+                        state.Status.Status = "Alan sec";
+                        needsAreaSelection = true;
                         continue;
                     }
 
@@ -148,7 +152,9 @@ public sealed class PartyHealService : IPartyHealService
                         else
                         {
                             state.Status.Status = "Dusuk";
-                            if (percent < candidatePercent)
+                            if (candidate is null
+                                || member.Priority > candidate.Priority
+                                || (member.Priority == candidate.Priority && percent < candidatePercent))
                             {
                                 candidate = member;
                                 candidateState = state;
@@ -162,7 +168,14 @@ public sealed class PartyHealService : IPartyHealService
                     }
                 }
 
-                EmitUpdate(runtime, candidate is null ? "Taraniyor" : $"Uye {candidate.Index} heal sirasi", onUpdate);
+                var message = candidate is not null
+                    ? $"Uye {candidate.Index} heal sirasi"
+                    : needsAreaSelection
+                        ? "Aktif uyeler icin alan sec"
+                        : !hasEnabledMember
+                            ? "Aktif parti uyesi yok"
+                        : "Taraniyor";
+                EmitUpdate(runtime, message, onUpdate);
 
                 if (candidate is not null && candidateState is not null)
                 {
@@ -209,13 +222,18 @@ public sealed class PartyHealService : IPartyHealService
                 await _input.SendKeyAsync(target, member.SelectKey, ct).ConfigureAwait(false);
                 await Task.Delay(Math.Max(0, settings.SelectionDelayMs), ct).ConfigureAwait(false);
                 await _input.SendKeyAsync(target, settings.HealKey, ct).ConfigureAwait(false);
-                await Task.Delay(Math.Max(0, settings.HealCooldownMs), ct).ConfigureAwait(false);
-                if (settings.GlobalPauseBetweenActionsMs > 0)
-                {
-                    await Task.Delay(settings.GlobalPauseBetweenActionsMs, ct).ConfigureAwait(false);
-                }
             },
             cancellationToken).ConfigureAwait(false);
+
+        if (settings.HealCooldownMs > 0)
+        {
+            await Task.Delay(settings.HealCooldownMs, cancellationToken).ConfigureAwait(false);
+        }
+
+        if (settings.GlobalPauseBetweenActionsMs > 0)
+        {
+            await Task.Delay(settings.GlobalPauseBetweenActionsMs, cancellationToken).ConfigureAwait(false);
+        }
 
         var completedAt = DateTimeOffset.UtcNow;
         state.Armed = false;

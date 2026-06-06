@@ -80,6 +80,21 @@ public sealed class BarWatcherViewModel : ObservableObject
 
     public IEnumerable<BarTriggerMode> TriggerModes { get; } = Enum.GetValues<BarTriggerMode>();
 
+    public void OnPropertyChangedFromOwner()
+    {
+        OnPropertyChanged(nameof(IsEnabled));
+        OnPropertyChanged(nameof(X));
+        OnPropertyChanged(nameof(Y));
+        OnPropertyChanged(nameof(Width));
+        OnPropertyChanged(nameof(Height));
+        OnPropertyChanged(nameof(ThresholdPercent));
+        OnPropertyChanged(nameof(HysteresisPercent));
+        OnPropertyChanged(nameof(Tolerance));
+        OnPropertyChanged(nameof(CooldownMs));
+        OnPropertyChanged(nameof(Key));
+        OnPropertyChanged(nameof(TriggerMode));
+    }
+
     public void SetArea(ClientRect area)
     {
         Model.Area = area;

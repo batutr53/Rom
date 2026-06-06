@@ -2,7 +2,7 @@ using System.ComponentModel;
 
 namespace Rom.UI.ViewModels;
 
-public sealed class MonitorPartyMemberViewModel : ObservableObject
+public sealed class MonitorPartyMemberViewModel : ObservableObject, IDisposable
 {
     private readonly ClientViewModel _client;
     private readonly PartyMemberHealViewModel _member;
@@ -23,6 +23,8 @@ public sealed class MonitorPartyMemberViewModel : ObservableObject
     public string Status => _member.Status;
     public string LastHealText => _member.LastHealText;
     public bool IsEnabled => _member.IsEnabled;
+    public bool IsCritical => _member.CurrentHpPercent > 0 && _member.Status is "Dusuk" or "Heal atiliyor" or "Bekleme";
+    public bool BlinkVisible => _client.BlinkVisible;
 
     private void MemberOnPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
@@ -33,6 +35,7 @@ public sealed class MonitorPartyMemberViewModel : ObservableObject
             or nameof(PartyMemberHealViewModel.IsEnabled))
         {
             OnPropertyChanged(e.PropertyName);
+            OnPropertyChanged(nameof(IsCritical));
         }
     }
 
@@ -42,5 +45,16 @@ public sealed class MonitorPartyMemberViewModel : ObservableObject
         {
             OnPropertyChanged(nameof(ClientName));
         }
+
+        if (e.PropertyName is nameof(ClientViewModel.BlinkVisible))
+        {
+            OnPropertyChanged(nameof(BlinkVisible));
+        }
+    }
+
+    public void Dispose()
+    {
+        _client.PropertyChanged -= ClientOnPropertyChanged;
+        _member.PropertyChanged -= MemberOnPropertyChanged;
     }
 }

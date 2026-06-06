@@ -18,6 +18,11 @@ public sealed class EnumDisplayConverter : IValueConverter
             PartyBuffMode.BuffAndAc => "Buff + AC",
             PartyBuffMode.OnlyBuff => "Sadece Buff",
             PartyBuffMode.OnlyAc => "Sadece AC",
+            AutoAttackExecutionMode.Sirali => "Sirali",
+            AutoAttackExecutionMode.Combo => "Combo",
+            ClientPerformanceMode.DusukYuk => "Dusuk Yuk",
+            ClientPerformanceMode.Dengeli => "Dengeli",
+            ClientPerformanceMode.HizliTepki => "Hizli Tepki",
             _ => value?.ToString() ?? string.Empty
         };
     }

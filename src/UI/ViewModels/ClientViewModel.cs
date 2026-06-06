@@ -7,6 +7,7 @@ using System.Windows.Threading;
 using Rom.Core.Models;
 using Rom.Core.Services;
 using Rom.UI.Services;
+using Rom.UI.Views;
 
 namespace Rom.UI.ViewModels;
 
@@ -18,12 +19,15 @@ public sealed class ClientViewModel : ObservableObject
     private readonly IWindowHandlePickerService _hwndPicker;
     private readonly IWindowCaptureService _capture;
     private readonly ITextOcrService _ocr;
+    private readonly ILogSink _log;
     private readonly DispatcherTimer _previewTimer;
     private readonly ClientAutomationWorker _worker;
     private WindowCandidate? _selectedWindow;
     private bool _isRunning;
     private bool _isPreviewActive;
     private bool _previewUpdating;
+    private bool _blinkVisible = true;
+    private SelectedAreasOverlayWindow? _selectedAreasWindow;
     private double _lastHpPercent;
     private double _lastMpPercent;
     private string _lastMessage = "Boşta";
@@ -52,6 +56,7 @@ public sealed class ClientViewModel : ObservableObject
         _hwndPicker = hwndPicker;
         _capture = capture;
         _ocr = ocr;
+        _log = log;
         _worker = new ClientAutomationWorker(targeting, capture, ocr, input, log);
 
         Hp = new BarWatcherViewModel(profile.Hp);
@@ -65,11 +70,15 @@ public sealed class ClientViewModel : ObservableObject
         RefreshWindowsCommand = new RelayCommand(RefreshWindows);
         BindWindowCommand = new RelayCommand(BindSelectedWindow, () => SelectedWindow is not null);
         PickHwndCommand = new AsyncRelayCommand(PickHwndAsync);
-        StartStopCommand = new AsyncRelayCommand(StartStopAsync, () => Profile.Target.HasTarget);
+        StartStopCommand = new AsyncRelayCommand(StartStopAsync, () => IsRunning || (IsEnabled && Profile.Target.HasTarget));
         PickHpAreaCommand = new AsyncRelayCommand(() => PickAreaAsync(Hp));
         PickMpAreaCommand = new AsyncRelayCommand(() => PickAreaAsync(Mp));
+        CalibrateHpCommand = new AsyncRelayCommand(() => CalibrateBarAsync(Hp));
+        CalibrateMpCommand = new AsyncRelayCommand(() => CalibrateBarAsync(Mp));
         PickTargetNameAreaCommand = new AsyncRelayCommand(PickTargetNameAreaAsync);
         TestTargetOcrCommand = new AsyncRelayCommand(TestTargetOcrAsync);
+        ShowSelectedAreasCommand = new RelayCommand(ShowSelectedAreas, () => Profile.Target.HasTarget);
+        HideSelectedAreasCommand = new RelayCommand(HideSelectedAreas, () => _selectedAreasWindow is not null);
         PickClickPointCommand = new AsyncRelayCommand(PickClickPointAsync, p => p is ClickSlotViewModel);
         AddMacroSlotCommand = new RelayCommand(AddMacroSlot);
 
@@ -79,7 +88,7 @@ public sealed class ClientViewModel : ObservableObject
 
         _previewTimer = new DispatcherTimer
         {
-            Interval = TimeSpan.FromMilliseconds(400)
+            Interval = ResolvePreviewInterval(profile.PerformanceMode)
         };
         _previewTimer.Tick += async (_, _) => await UpdatePreviewAsync().ConfigureAwait(true);
     }
@@ -100,8 +109,12 @@ public sealed class ClientViewModel : ObservableObject
     public ICommand StartStopCommand { get; }
     public ICommand PickHpAreaCommand { get; }
     public ICommand PickMpAreaCommand { get; }
+    public ICommand CalibrateHpCommand { get; }
+    public ICommand CalibrateMpCommand { get; }
     public ICommand PickTargetNameAreaCommand { get; }
     public ICommand TestTargetOcrCommand { get; }
+    public ICommand ShowSelectedAreasCommand { get; }
+    public ICommand HideSelectedAreasCommand { get; }
     public ICommand PickClickPointCommand { get; }
     public ICommand AddMacroSlotCommand { get; }
 
@@ -114,8 +127,32 @@ public sealed class ClientViewModel : ObservableObject
     public bool IsEnabled
     {
         get => Profile.IsEnabled;
-        set { if (Profile.IsEnabled != value) { Profile.IsEnabled = value; OnPropertyChanged(); } }
+        set
+        {
+            if (Profile.IsEnabled != value)
+            {
+                Profile.IsEnabled = value;
+                OnPropertyChanged();
+                (StartStopCommand as AsyncRelayCommand)?.RaiseCanExecuteChanged();
+            }
+        }
     }
+
+    public ClientPerformanceMode PerformanceMode
+    {
+        get => Profile.PerformanceMode;
+        set
+        {
+            if (Profile.PerformanceMode != value)
+            {
+                Profile.PerformanceMode = value;
+                _previewTimer.Interval = ResolvePreviewInterval(value);
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    public IEnumerable<ClientPerformanceMode> PerformanceModes { get; } = Enum.GetValues<ClientPerformanceMode>();
 
     public WindowCandidate? SelectedWindow
     {
@@ -194,6 +231,13 @@ public sealed class ClientViewModel : ObservableObject
     public string Header => Name;
     public bool ShowStatusDot => true;
     public Brush StatusBrush => IsRunning ? Brushes.LimeGreen : Brushes.IndianRed;
+    public bool IsCritical => (Hp.IsEnabled && LastHpPercent > 0 && LastHpPercent <= Hp.ThresholdPercent)
+        || (Mp.IsEnabled && LastMpPercent > 0 && LastMpPercent <= Mp.ThresholdPercent);
+    public bool BlinkVisible
+    {
+        get => _blinkVisible;
+        private set => SetProperty(ref _blinkVisible, value);
+    }
     public string StartStopText => IsRunning ? "Durdur" : "Başlat";
     public string TargetTitle => string.IsNullOrWhiteSpace(Profile.Target.Title) ? "Hedef seçilmedi" : Profile.Target.Title;
     public string TargetHwnd => Profile.Target.HasTarget ? $"ana 0x{Profile.Target.RootHwnd:X} / görüntü 0x{Profile.Target.RenderHwnd:X}" : "-";
@@ -210,9 +254,21 @@ public sealed class ClientViewModel : ObservableObject
 
     public async Task StopAsync()
     {
-        await _worker.StopAsync().ConfigureAwait(false);
-        await PartyHeal.StopAsync().ConfigureAwait(false);
-        await PartyBuff.StopAsync().ConfigureAwait(false);
+        await _worker.StopAsync().ConfigureAwait(true);
+        await PartyHeal.StopAsync().ConfigureAwait(true);
+        await PartyBuff.StopAsync().ConfigureAwait(true);
+    }
+
+    public Task StartAsync()
+    {
+        if (IsRunning || !IsEnabled || !Profile.Target.HasTarget)
+        {
+            return Task.CompletedTask;
+        }
+
+        _worker.Start(Profile, UpdateStats);
+        StartPartyModules();
+        return Task.CompletedTask;
     }
 
     private void BindSelectedWindow()
@@ -244,14 +300,11 @@ public sealed class ClientViewModel : ObservableObject
     {
         if (IsRunning)
         {
-            await StopAsync().ConfigureAwait(false);
+            await StopAsync().ConfigureAwait(true);
             return;
         }
 
-        Profile.IsEnabled = true;
-        IsEnabled = true;
-        _worker.Start(Profile, UpdateStats);
-        StartPartyModules();
+        await StartAsync().ConfigureAwait(true);
     }
 
     private void StartPartyModules()
@@ -294,6 +347,54 @@ public sealed class ClientViewModel : ObservableObject
         {
             AutoAttack.SetTargetNameArea(selected);
             await TestTargetOcrAsync().ConfigureAwait(true);
+        }
+    }
+
+    private async Task CalibrateBarAsync(BarWatcherViewModel bar)
+    {
+        if (!TryResolveTarget(out var target))
+        {
+            return;
+        }
+
+        try
+        {
+            using var frame = _capture.Capture(target);
+            var area = bar.Model.Area.Clamp(new ClientSize(frame.Width, frame.Height));
+            if (area.IsEmpty)
+            {
+                return;
+            }
+
+            var leftWidth = Math.Clamp(area.Width / 12, 2, 8);
+            var rightWidth = Math.Clamp(area.Width / 12, 2, 8);
+            var topInset = area.Height > 4 ? 1 : 0;
+            var sampleHeight = Math.Max(1, area.Height - (topInset * 2));
+            var fullColor = frame.Average(new ClientRect(area.X, area.Y + topInset, leftWidth, sampleHeight));
+            var emptyColor = frame.Average(new ClientRect(area.Right - rightWidth, area.Y + topInset, rightWidth, sampleHeight));
+            var distance = fullColor.DistanceTo(emptyColor);
+
+            bar.Model.FullColor = fullColor;
+            bar.Model.EmptyColor = emptyColor;
+            bar.Tolerance = Math.Clamp(distance * 0.45, 28, 96);
+            HpReadout = bar == Hp
+                ? $"Kalibre: dolu {FormatColor(fullColor)} bos {FormatColor(emptyColor)} tol {bar.Tolerance:F0}"
+                : HpReadout;
+            MpReadout = bar == Mp
+                ? $"Kalibre: dolu {FormatColor(fullColor)} bos {FormatColor(emptyColor)} tol {bar.Tolerance:F0}"
+                : MpReadout;
+            await UpdatePreviewAsync().ConfigureAwait(true);
+        }
+        catch (Exception ex)
+        {
+            if (bar == Hp)
+            {
+                HpReadout = $"Kalibre hatasi: {ex.Message}";
+            }
+            else
+            {
+                MpReadout = $"Kalibre hatasi: {ex.Message}";
+            }
         }
     }
 
@@ -349,6 +450,137 @@ public sealed class ClientViewModel : ObservableObject
         return false;
     }
 
+    private void ShowSelectedAreas()
+    {
+        if (_selectedAreasWindow is { IsVisible: true } visibleWindow)
+        {
+            visibleWindow.Activate();
+            return;
+        }
+
+        if (!TryResolveTarget(out var target))
+        {
+            return;
+        }
+
+        var areas = BuildSelectedAreaItems().ToList();
+        if (areas.Count == 0)
+        {
+            MessageBox.Show("Gosterilecek secili alan yok.", "ROM", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        var window = new SelectedAreasOverlayWindow(target, areas)
+        {
+            Owner = Application.Current?.MainWindow,
+            ShowActivated = true
+        };
+        window.SaveRequested += (_, results) => SaveSelectedAreas(results, target);
+        window.Closed += (_, _) =>
+        {
+            _selectedAreasWindow = null;
+            RaiseSelectedAreasCommandStates();
+        };
+
+        _selectedAreasWindow = window;
+        RaiseSelectedAreasCommandStates();
+        window.Show();
+        window.Activate();
+    }
+
+    private void HideSelectedAreas()
+    {
+        _selectedAreasWindow?.Close();
+    }
+
+    private IEnumerable<SelectedAreaOverlayItem> BuildSelectedAreaItems()
+    {
+        if (!Hp.Model.Area.IsEmpty)
+        {
+            yield return new SelectedAreaOverlayItem("hp", "HP", Hp.Model.Area);
+        }
+
+        if (!Mp.Model.Area.IsEmpty)
+        {
+            yield return new SelectedAreaOverlayItem("mp", "MP", Mp.Model.Area);
+        }
+
+        if (!AutoAttack.Model.TargetNameArea.IsEmpty)
+        {
+            yield return new SelectedAreaOverlayItem("target-ocr", "Mob Kisit", AutoAttack.Model.TargetNameArea);
+        }
+
+        foreach (var member in PartyHeal.Members.Where(member => !member.Model.Area.IsEmpty))
+        {
+            yield return new SelectedAreaOverlayItem($"party-heal:{member.Index}", $"Parti Heal {member.Index}", member.Model.Area);
+        }
+    }
+
+    private void SaveSelectedAreas(IReadOnlyList<SelectedAreaOverlayResult> results, WindowTarget target)
+    {
+        using var frame = results.Any(result => result.Id.StartsWith("party-heal:", StringComparison.Ordinal))
+            ? _capture.Capture(target)
+            : null;
+
+        foreach (var result in results)
+        {
+            switch (result.Id)
+            {
+                case "hp":
+                    Hp.SetArea(result.Area);
+                    break;
+                case "mp":
+                    Mp.SetArea(result.Area);
+                    break;
+                case "target-ocr":
+                    AutoAttack.SetTargetNameArea(result.Area);
+                    break;
+                default:
+                    SavePartyHealArea(result, frame);
+                    break;
+            }
+        }
+
+        _ = UpdatePreviewAsync();
+    }
+
+    private void SavePartyHealArea(SelectedAreaOverlayResult result, CapturedFrame? frame)
+    {
+        const string prefix = "party-heal:";
+        if (!result.Id.StartsWith(prefix, StringComparison.Ordinal)
+            || !int.TryParse(result.Id[prefix.Length..], out var index))
+        {
+            return;
+        }
+
+        var member = PartyHeal.Members.FirstOrDefault(item => item.Index == index);
+        if (member is null)
+        {
+            return;
+        }
+
+        member.SetArea(result.Area);
+        if (frame is null)
+        {
+            return;
+        }
+
+        try
+        {
+            member.SetReferenceColor(BarReadHelper.SampleLeadingColor(frame, result.Area));
+        }
+        catch (Exception ex)
+        {
+            _log.Error("Parti Heal", "Alan rengi okunamadi", ex);
+        }
+    }
+
+    private void RaiseSelectedAreasCommandStates()
+    {
+        (ShowSelectedAreasCommand as RelayCommand)?.RaiseCanExecuteChanged();
+        (HideSelectedAreasCommand as RelayCommand)?.RaiseCanExecuteChanged();
+    }
+
     private void AddMacroSlot()
     {
         var nextOrder = Profile.MacroSlots.Count == 0 ? 1 : Profile.MacroSlots.Max(s => s.Order) + 1;
@@ -374,6 +606,9 @@ public sealed class ClientViewModel : ObservableObject
         {
             TargetOcrReadout = stats.LastTargetName;
         }
+
+        BlinkVisible = !IsCritical || !BlinkVisible;
+        OnPropertyChanged(nameof(IsCritical));
     }
 
     private async Task UpdatePreviewAsync()
@@ -530,6 +765,7 @@ public sealed class ClientViewModel : ObservableObject
         PartyHeal.NotifyTargetChanged();
         PartyBuff.NotifyTargetChanged();
         (StartStopCommand as AsyncRelayCommand)?.RaiseCanExecuteChanged();
+        RaiseSelectedAreasCommandStates();
     }
 
     public void SetPreviewActive(bool isActive)
@@ -548,6 +784,41 @@ public sealed class ClientViewModel : ObservableObject
         }
 
         _previewTimer.Stop();
+    }
+
+    public void RefreshFromProfile()
+    {
+        OnPropertyChanged(nameof(Name));
+        OnPropertyChanged(nameof(IsEnabled));
+        OnPropertyChanged(nameof(PerformanceMode));
+        _previewTimer.Interval = ResolvePreviewInterval(Profile.PerformanceMode);
+        Hp.OnPropertyChangedFromOwner();
+        Mp.OnPropertyChangedFromOwner();
+        AutoAttack.RefreshFromModel();
+        PartyHeal.RefreshFromModel();
+        PartyBuff.RefreshFromModel();
+
+        MacroSlots.Clear();
+        foreach (var slot in Profile.MacroSlots.Select(s => new MacroSlotViewModel(s)))
+        {
+            MacroSlots.Add(slot);
+        }
+
+        ClickSlots.Clear();
+        foreach (var slot in Profile.ClickSlots.Select(s => new ClickSlotViewModel(s)))
+        {
+            ClickSlots.Add(slot);
+        }
+    }
+
+    private static TimeSpan ResolvePreviewInterval(ClientPerformanceMode mode)
+    {
+        return mode switch
+        {
+            ClientPerformanceMode.HizliTepki => TimeSpan.FromMilliseconds(220),
+            ClientPerformanceMode.DusukYuk => TimeSpan.FromMilliseconds(800),
+            _ => TimeSpan.FromMilliseconds(400)
+        };
     }
 
     private sealed record BarPreview(int Width, int Height, int Stride, byte[] Pixels);

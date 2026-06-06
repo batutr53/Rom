@@ -12,6 +12,8 @@ public readonly record struct ClientSize(int Width, int Height)
 
 public readonly record struct ClientRect(int X, int Y, int Width, int Height)
 {
+    public static ClientRect Empty { get; } = new(0, 0, 0, 0);
+
     public int Right => X + Width;
     public int Bottom => Y + Height;
     public bool IsEmpty => Width <= 0 || Height <= 0;

@@ -35,6 +35,12 @@ public sealed class AttackSkillViewModel : ObservableObject
         set { if (Model.CooldownMs != value) { Model.CooldownMs = Math.Max(50, value); OnPropertyChanged(); } }
     }
 
+    public int RandomJitterMs
+    {
+        get => Model.RandomJitterMs;
+        set { if (Model.RandomJitterMs != value) { Model.RandomJitterMs = Math.Max(0, value); OnPropertyChanged(); } }
+    }
+
     public int CastMs
     {
         get => Model.CastMs;
@@ -51,5 +57,31 @@ public sealed class AttackSkillViewModel : ObservableObject
     {
         get => Model.RequiresTarget;
         set { if (Model.RequiresTarget != value) { Model.RequiresTarget = value; OnPropertyChanged(); } }
+    }
+
+    public string RemainingText
+    {
+        get
+        {
+            if (Model.NextDueAt is not { } dueAt)
+            {
+                return "-";
+            }
+
+            var remaining = dueAt - DateTimeOffset.UtcNow;
+            if (remaining <= TimeSpan.Zero)
+            {
+                return "Hazir";
+            }
+
+            return remaining.TotalSeconds >= 10
+                ? $"{remaining.TotalSeconds:F0}s"
+                : $"{remaining.TotalSeconds:F1}s";
+        }
+    }
+
+    public void RefreshRuntime()
+    {
+        OnPropertyChanged(nameof(RemainingText));
     }
 }

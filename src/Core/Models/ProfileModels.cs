@@ -18,6 +18,7 @@ public sealed class ClientProfile
     public int Index { get; set; }
     public string Name { get; set; } = string.Empty;
     public bool IsEnabled { get; set; }
+    public ClientPerformanceMode PerformanceMode { get; set; } = ClientPerformanceMode.Dengeli;
     public WindowTargetSnapshot Target { get; set; } = new();
     public BarWatcherSettings Hp { get; set; } = BarWatcherSettings.CreateHpDefault();
     public BarWatcherSettings Mp { get; set; } = BarWatcherSettings.CreateMpDefault();
@@ -167,4 +168,11 @@ public enum InputDispatchMode
     PostMessage,
     SendMessage,
     ForegroundSendInput
+}
+
+public enum ClientPerformanceMode
+{
+    DusukYuk,
+    Dengeli,
+    HizliTepki
 }
