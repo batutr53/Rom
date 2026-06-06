@@ -29,6 +29,41 @@ public interface IProfileStore
     Task SaveAsync(AppProfile profile, CancellationToken cancellationToken);
 }
 
+public interface ICooldownManager
+{
+    bool Ready(string actionId, DateTimeOffset now);
+    void Start(string actionId, TimeSpan duration, DateTimeOffset now);
+    TimeSpan Remaining(string actionId, DateTimeOffset now);
+}
+
+public interface IResourceReader
+{
+    int ReadHpPercent(ClientProfile profile, CapturedFrame frame);
+    int ReadMpPercent(ClientProfile profile, CapturedFrame frame);
+}
+
+public interface IPartyReader
+{
+    IReadOnlyList<PartyMemberStatus> ReadParty(ClientProfile profile, CapturedFrame frame);
+}
+
+public interface ITargetReader
+{
+    TargetStatus ReadTarget(ClientProfile profile, CapturedFrame frame);
+}
+
+public interface ITextOcrService
+{
+    bool IsAvailable { get; }
+    Task<string> ReadTextAsync(CapturedFrame frame, ClientRect area, CancellationToken cancellationToken);
+}
+
+public interface IInputAdapter
+{
+    Task PressKeyAsync(WindowTarget target, string key, CancellationToken cancellationToken);
+    Task ClickAsync(WindowTarget target, ClientPoint point, CancellationToken cancellationToken);
+}
+
 public interface ILogSink
 {
     void Info(string source, string message);

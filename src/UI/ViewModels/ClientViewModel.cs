@@ -17,16 +17,19 @@ public sealed class ClientViewModel : ObservableObject
     private readonly ISelectionOverlayService _selection;
     private readonly IWindowHandlePickerService _hwndPicker;
     private readonly IWindowCaptureService _capture;
+    private readonly ITextOcrService _ocr;
     private readonly DispatcherTimer _previewTimer;
     private readonly ClientAutomationWorker _worker;
     private WindowCandidate? _selectedWindow;
     private bool _isRunning;
+    private bool _isPreviewActive;
     private bool _previewUpdating;
     private double _lastHpPercent;
     private double _lastMpPercent;
     private string _lastMessage = "Boşta";
     private string _hpReadout = "-";
     private string _mpReadout = "-";
+    private string _targetOcrReadout = "-";
     private ImageSource? _hpPreview;
     private ImageSource? _mpPreview;
 
@@ -34,6 +37,7 @@ public sealed class ClientViewModel : ObservableObject
         ClientProfile profile,
         IWindowTargetingService targeting,
         IWindowCaptureService capture,
+        ITextOcrService ocr,
         IInputRouter inputRouter,
         IInputSender input,
         IInputActionQueue inputQueue,
@@ -47,10 +51,12 @@ public sealed class ClientViewModel : ObservableObject
         _selection = selection;
         _hwndPicker = hwndPicker;
         _capture = capture;
-        _worker = new ClientAutomationWorker(targeting, capture, input, log);
+        _ocr = ocr;
+        _worker = new ClientAutomationWorker(targeting, capture, ocr, input, log);
 
         Hp = new BarWatcherViewModel(profile.Hp);
         Mp = new BarWatcherViewModel(profile.Mp);
+        AutoAttack = new AutoAttackViewModel(profile.AutoAttack);
         PartyHeal = new PartyHealViewModel(profile.PartyHeal, targeting, capture, selection, new PartyHealService(targeting, capture, inputRouter, inputQueue, log), log);
         PartyBuff = new PartyBuffViewModel(profile.PartyBuff, new PartyBuffService(targeting, inputRouter, inputQueue, log), log);
         MacroSlots = new ObservableCollection<MacroSlotViewModel>(profile.MacroSlots.Select(s => new MacroSlotViewModel(s)));
@@ -62,6 +68,8 @@ public sealed class ClientViewModel : ObservableObject
         StartStopCommand = new AsyncRelayCommand(StartStopAsync, () => Profile.Target.HasTarget);
         PickHpAreaCommand = new AsyncRelayCommand(() => PickAreaAsync(Hp));
         PickMpAreaCommand = new AsyncRelayCommand(() => PickAreaAsync(Mp));
+        PickTargetNameAreaCommand = new AsyncRelayCommand(PickTargetNameAreaAsync);
+        TestTargetOcrCommand = new AsyncRelayCommand(TestTargetOcrAsync);
         PickClickPointCommand = new AsyncRelayCommand(PickClickPointAsync, p => p is ClickSlotViewModel);
         AddMacroSlotCommand = new RelayCommand(AddMacroSlot);
 
@@ -71,10 +79,9 @@ public sealed class ClientViewModel : ObservableObject
 
         _previewTimer = new DispatcherTimer
         {
-            Interval = TimeSpan.FromMilliseconds(250)
+            Interval = TimeSpan.FromMilliseconds(400)
         };
         _previewTimer.Tick += async (_, _) => await UpdatePreviewAsync().ConfigureAwait(true);
-        _previewTimer.Start();
     }
 
     public ClientProfile Profile { get; }
@@ -83,6 +90,7 @@ public sealed class ClientViewModel : ObservableObject
     public ObservableCollection<ClickSlotViewModel> ClickSlots { get; }
     public BarWatcherViewModel Hp { get; }
     public BarWatcherViewModel Mp { get; }
+    public AutoAttackViewModel AutoAttack { get; }
     public PartyHealViewModel PartyHeal { get; }
     public PartyBuffViewModel PartyBuff { get; }
 
@@ -92,6 +100,8 @@ public sealed class ClientViewModel : ObservableObject
     public ICommand StartStopCommand { get; }
     public ICommand PickHpAreaCommand { get; }
     public ICommand PickMpAreaCommand { get; }
+    public ICommand PickTargetNameAreaCommand { get; }
+    public ICommand TestTargetOcrCommand { get; }
     public ICommand PickClickPointCommand { get; }
     public ICommand AddMacroSlotCommand { get; }
 
@@ -173,6 +183,12 @@ public sealed class ClientViewModel : ObservableObject
     {
         get => _mpReadout;
         private set => SetProperty(ref _mpReadout, value);
+    }
+
+    public string TargetOcrReadout
+    {
+        get => _targetOcrReadout;
+        private set => SetProperty(ref _targetOcrReadout, value);
     }
 
     public string Header => Name;
@@ -266,6 +282,46 @@ public sealed class ClientViewModel : ObservableObject
         }
     }
 
+    private async Task PickTargetNameAreaAsync()
+    {
+        if (!TryResolveTarget(out var target))
+        {
+            return;
+        }
+
+        var rect = await _selection.PickRectangleAsync(target, AutoAttack.Model.TargetNameArea).ConfigureAwait(true);
+        if (rect is { IsEmpty: false } selected)
+        {
+            AutoAttack.SetTargetNameArea(selected);
+            await TestTargetOcrAsync().ConfigureAwait(true);
+        }
+    }
+
+    private async Task TestTargetOcrAsync()
+    {
+        if (!TryResolveTarget(out var target))
+        {
+            return;
+        }
+
+        if (!_ocr.IsAvailable)
+        {
+            TargetOcrReadout = "OCR dil dosyasi yok";
+            return;
+        }
+
+        try
+        {
+            using var frame = _capture.Capture(target);
+            var text = await _ocr.ReadTextAsync(frame, AutoAttack.Model.TargetNameArea, CancellationToken.None).ConfigureAwait(true);
+            TargetOcrReadout = string.IsNullOrWhiteSpace(text) ? "Okunamadi" : text;
+        }
+        catch
+        {
+            TargetOcrReadout = "OCR okunamadi";
+        }
+    }
+
     private async Task PickClickPointAsync(object? parameter)
     {
         if (parameter is not ClickSlotViewModel slot || !TryResolveTarget(out var target))
@@ -314,10 +370,19 @@ public sealed class ClientViewModel : ObservableObject
         LastHpPercent = stats.LastHpPercent;
         LastMpPercent = stats.LastMpPercent;
         LastMessage = stats.LastMessage;
+        if (!string.IsNullOrWhiteSpace(stats.LastTargetName))
+        {
+            TargetOcrReadout = stats.LastTargetName;
+        }
     }
 
     private async Task UpdatePreviewAsync()
     {
+        if (!_isPreviewActive)
+        {
+            return;
+        }
+
         if (_previewUpdating)
         {
             return;
@@ -465,6 +530,24 @@ public sealed class ClientViewModel : ObservableObject
         PartyHeal.NotifyTargetChanged();
         PartyBuff.NotifyTargetChanged();
         (StartStopCommand as AsyncRelayCommand)?.RaiseCanExecuteChanged();
+    }
+
+    public void SetPreviewActive(bool isActive)
+    {
+        if (_isPreviewActive == isActive)
+        {
+            return;
+        }
+
+        _isPreviewActive = isActive;
+        if (isActive)
+        {
+            _previewTimer.Start();
+            _ = UpdatePreviewAsync();
+            return;
+        }
+
+        _previewTimer.Stop();
     }
 
     private sealed record BarPreview(int Width, int Height, int Stride, byte[] Pixels);

@@ -23,6 +23,7 @@ public sealed class ClientProfile
     public BarWatcherSettings Mp { get; set; } = BarWatcherSettings.CreateMpDefault();
     public List<MacroSlotSettings> MacroSlots { get; set; } = [];
     public List<ClickSlotSettings> ClickSlots { get; set; } = [];
+    public AutoAttackSettings AutoAttack { get; set; } = new();
     public PartyHealSettings PartyHeal { get; set; } = new();
     public PartyBuffSettings PartyBuff { get; set; } = new();
     public ClientRuntimeStats Stats { get; set; } = new();
@@ -36,6 +37,7 @@ public sealed class ClientProfile
             Name = $"Istemci {index}",
             Target = target,
             MacroSlots = Enumerable.Range(1, 8).Select(MacroSlotSettings.CreateDefault).ToList(),
+            AutoAttack = CreateDefaultAutoAttack(),
             ClickSlots =
             [
                 new ClickSlotSettings { Name = "Y", PeriodMs = 1000 },
@@ -47,6 +49,19 @@ public sealed class ClientProfile
             PartyBuff = new PartyBuffSettings { Target = target }
         };
     }
+
+    private static AutoAttackSettings CreateDefaultAutoAttack() => new()
+    {
+        TargetAcquireKey = "Z",
+        BasicAttackKey = "R",
+        TargetRefreshIntervalMs = 1500,
+        AttackTickMs = 100,
+        Skills =
+        [
+            new AttackSkillSettings { Name = "Skill 1", Key = "1", CooldownMs = 1000, CastMs = 0, Priority = 100 },
+            new AttackSkillSettings { Name = "Skill 2", Key = "2", CooldownMs = 1500, CastMs = 0, Priority = 90 }
+        ]
+    };
 }
 
 public sealed class WindowTargetSnapshot
@@ -136,6 +151,7 @@ public sealed class ClientRuntimeStats
     public double LastHpPercent { get; set; }
     public double LastMpPercent { get; set; }
     public RgbColor LastSampleColor { get; set; }
+    public string LastTargetName { get; set; } = string.Empty;
     public DateTimeOffset LastInputAt { get; set; }
     public string LastMessage { get; set; } = "Bosta";
 }

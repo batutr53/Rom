@@ -15,4 +15,7 @@
   <Folder Name="/src/UI/">
     <Project Path="src/UI/Rom.UI.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Macro.Tests/Rom.Macro.Tests.csproj" />
+  </Folder>
 </Solution>

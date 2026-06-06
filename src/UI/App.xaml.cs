@@ -21,11 +21,12 @@ public partial class App : Application
         IInputActionQueue queue = new InputActionQueue(log);
         IInputSender inputSender = new QueuedInputSender(input, queue);
         IWindowCaptureService capture = new WindowCaptureService(log);
+        ITextOcrService ocr = new TesseractOcrService(log);
         ISelectionOverlayService selection = new SelectionOverlayService();
         IWindowHandlePickerService hwndPicker = new WindowHandlePickerService(targeting, log);
 
         var profile = await profiles.LoadAsync("Default", CancellationToken.None).ConfigureAwait(true);
-        var viewModel = new MainViewModel(profile, profiles, targeting, capture, input, inputSender, queue, selection, hwndPicker, log);
+        var viewModel = new MainViewModel(profile, profiles, targeting, capture, ocr, input, inputSender, queue, selection, hwndPicker, log);
 
         var window = new MainWindow { DataContext = viewModel };
         MainWindow = window;

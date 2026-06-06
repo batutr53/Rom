@@ -1,0 +1,23 @@
+using Rom.Core.Testing;
+using Rom.Macro.Tests;
+
+var checks = new (string Name, Func<bool> Check)[]
+{
+    ("HP esik altinda intent uretir", MacroPolicyChecks.HpIntentIsCreatedBelowThreshold),
+    ("MP esik altinda intent uretir", MacroPolicyChecks.MpIntentIsCreatedBelowThreshold),
+    ("Yuksek oncelikli intent kazanir", MacroPolicyChecks.HighestPriorityIntentWins)
+};
+
+var failed = checks.Where(check => !check.Check()).Select(check => check.Name).ToList();
+if (failed.Count == 0)
+{
+    Console.WriteLine("Macro policy checks passed.");
+    return await PerformanceHarness.RunAsync();
+}
+
+foreach (var name in failed)
+{
+    Console.Error.WriteLine($"FAILED: {name}");
+}
+
+return 1;

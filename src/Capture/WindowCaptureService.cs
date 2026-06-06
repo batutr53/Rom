@@ -8,6 +8,7 @@ namespace Rom.Capture;
 public sealed class WindowCaptureService : IWindowCaptureService
 {
     private readonly ILogSink _log;
+    private readonly Dictionary<nint, CaptureMode> _preferredModes = new();
 
     public WindowCaptureService(ILogSink log)
     {
@@ -18,31 +19,47 @@ public sealed class WindowCaptureService : IWindowCaptureService
     {
         if (target.ClientSize.IsEmpty)
         {
-            throw new InvalidOperationException("Hedef istemci boyutu boş.");
+            throw new InvalidOperationException("Hedef istemci boyutu bos.");
         }
 
-        if (TryCaptureWithScreenBitBlt(target, out var screenFrame) && screenFrame is not null && !IsLikelyBlank(screenFrame))
+        foreach (var mode in EnumerateModes(target.RootHwnd))
         {
-            return screenFrame;
+            if (TryCapture(target, mode, out var frame) && frame is not null && !IsLikelyBlank(frame))
+            {
+                _preferredModes[target.RootHwnd] = mode;
+                return frame;
+            }
+
+            frame?.Dispose();
         }
 
-        screenFrame?.Dispose();
+        throw new InvalidOperationException("Goruntu okuma BitBlt, PrintWindow ve ekran yedegiyle basarisiz oldu.");
+    }
 
-        if (TryCaptureWithWindowBitBlt(target, out var bitBltFrame) && bitBltFrame is not null && !IsLikelyBlank(bitBltFrame))
+    private IEnumerable<CaptureMode> EnumerateModes(nint rootHwnd)
+    {
+        if (_preferredModes.TryGetValue(rootHwnd, out var preferred))
         {
-            return bitBltFrame;
+            yield return preferred;
         }
 
-        bitBltFrame?.Dispose();
-
-        if (TryCaptureWithPrintWindow(target, out var printWindowFrame) && printWindowFrame is not null && !IsLikelyBlank(printWindowFrame))
+        foreach (var mode in new[] { CaptureMode.ScreenBitBlt, CaptureMode.WindowBitBlt, CaptureMode.PrintWindow })
         {
-            return printWindowFrame;
+            if (!_preferredModes.TryGetValue(rootHwnd, out var cached) || cached != mode)
+            {
+                yield return mode;
+            }
         }
+    }
 
-        printWindowFrame?.Dispose();
-
-        throw new InvalidOperationException("Görüntü okuma BitBlt, PrintWindow ve ekran yedeğiyle başarısız oldu.");
+    private bool TryCapture(WindowTarget target, CaptureMode mode, out CapturedFrame? frame)
+    {
+        return mode switch
+        {
+            CaptureMode.WindowBitBlt => TryCaptureWithWindowBitBlt(target, out frame),
+            CaptureMode.PrintWindow => TryCaptureWithPrintWindow(target, out frame),
+            _ => TryCaptureWithScreenBitBlt(target, out frame)
+        };
     }
 
     private bool TryCaptureWithWindowBitBlt(WindowTarget target, out CapturedFrame? frame)
@@ -54,7 +71,7 @@ public sealed class WindowCaptureService : IWindowCaptureService
         var sourceDc = GdiNativeMethods.GetDC(target.RenderHwnd);
         if (sourceDc == 0)
         {
-            _log.Warn("Görüntü", $"GetDC başarısız oldu. Win32={Marshal.GetLastWin32Error()}");
+            _log.Warn("Goruntu", $"GetDC basarisiz oldu. Win32={Marshal.GetLastWin32Error()}");
             return false;
         }
 
@@ -80,7 +97,7 @@ public sealed class WindowCaptureService : IWindowCaptureService
 
             if (!ok)
             {
-                _log.Warn("Görüntü", $"Pencere BitBlt başarısız oldu. Win32={Marshal.GetLastWin32Error()}");
+                _log.Warn("Goruntu", $"Pencere BitBlt basarisiz oldu. Win32={Marshal.GetLastWin32Error()}");
                 return false;
             }
 
@@ -90,7 +107,7 @@ public sealed class WindowCaptureService : IWindowCaptureService
         }
         catch (Exception ex)
         {
-            _log.Warn("Görüntü", $"Pencere BitBlt başarısız oldu. {ex.Message}");
+            _log.Warn("Goruntu", $"Pencere BitBlt basarisiz oldu. {ex.Message}");
             return false;
         }
         finally
@@ -109,7 +126,7 @@ public sealed class WindowCaptureService : IWindowCaptureService
         var referenceDc = GdiNativeMethods.GetDC(0);
         if (referenceDc == 0)
         {
-            _log.Warn("Görüntü", $"PrintWindow için ekran GetDC başarısız oldu. Win32={Marshal.GetLastWin32Error()}");
+            _log.Warn("Goruntu", $"PrintWindow icin ekran GetDC basarisiz oldu. Win32={Marshal.GetLastWin32Error()}");
             return false;
         }
 
@@ -124,7 +141,7 @@ public sealed class WindowCaptureService : IWindowCaptureService
             CreateCaptureSurface(referenceDc, width, height, out memoryDc, out bitmap, out previous, out bits, out bytes);
             if (!GdiNativeMethods.PrintWindow(target.RenderHwnd, memoryDc, GdiNativeMethods.PW_CLIENTONLY))
             {
-                _log.Warn("Görüntü", $"PrintWindow başarısız oldu. Win32={Marshal.GetLastWin32Error()}");
+                _log.Warn("Goruntu", $"PrintWindow basarisiz oldu. Win32={Marshal.GetLastWin32Error()}");
                 return false;
             }
 
@@ -134,7 +151,7 @@ public sealed class WindowCaptureService : IWindowCaptureService
         }
         catch (Exception ex)
         {
-            _log.Warn("Görüntü", $"PrintWindow görüntü okuma başarısız oldu. {ex.Message}");
+            _log.Warn("Goruntu", $"PrintWindow goruntu okuma basarisiz oldu. {ex.Message}");
             return false;
         }
         finally
@@ -153,7 +170,7 @@ public sealed class WindowCaptureService : IWindowCaptureService
         var screenDc = GdiNativeMethods.GetDC(0);
         if (screenDc == 0)
         {
-            _log.Warn("Görüntü", $"Ekran GetDC başarısız oldu. Win32={Marshal.GetLastWin32Error()}");
+            _log.Warn("Goruntu", $"Ekran GetDC basarisiz oldu. Win32={Marshal.GetLastWin32Error()}");
             return false;
         }
 
@@ -179,7 +196,7 @@ public sealed class WindowCaptureService : IWindowCaptureService
 
             if (!ok)
             {
-                _log.Warn("Görüntü", $"Ekran BitBlt başarısız oldu. Win32={Marshal.GetLastWin32Error()}");
+                _log.Warn("Goruntu", $"Ekran BitBlt basarisiz oldu. Win32={Marshal.GetLastWin32Error()}");
                 return false;
             }
 
@@ -189,7 +206,7 @@ public sealed class WindowCaptureService : IWindowCaptureService
         }
         catch (Exception ex)
         {
-            _log.Warn("Görüntü", $"Ekran BitBlt görüntü okuma başarısız oldu. {ex.Message}");
+            _log.Warn("Goruntu", $"Ekran BitBlt goruntu okuma basarisiz oldu. {ex.Message}");
             return false;
         }
         finally
@@ -212,14 +229,14 @@ public sealed class WindowCaptureService : IWindowCaptureService
         memoryDc = GdiNativeMethods.CreateCompatibleDC(referenceDc);
         if (memoryDc == 0)
         {
-            throw new InvalidOperationException($"CreateCompatibleDC başarısız oldu. Win32={Marshal.GetLastWin32Error()}");
+            throw new InvalidOperationException($"CreateCompatibleDC basarisiz oldu. Win32={Marshal.GetLastWin32Error()}");
         }
 
         var info = CreateBitmapInfo(width, height);
         bitmap = GdiNativeMethods.CreateDIBSection(referenceDc, ref info, GdiNativeMethods.DIB_RGB_COLORS, out bits, 0, 0);
         if (bitmap == 0 || bits == 0)
         {
-            throw new InvalidOperationException($"CreateDIBSection başarısız oldu. Win32={Marshal.GetLastWin32Error()}");
+            throw new InvalidOperationException($"CreateDIBSection basarisiz oldu. Win32={Marshal.GetLastWin32Error()}");
         }
 
         previous = GdiNativeMethods.SelectObject(memoryDc, bitmap);
@@ -293,5 +310,12 @@ public sealed class WindowCaptureService : IWindowCaptureService
                 SizeImage = (uint)(width * height * 4)
             }
         };
+    }
+
+    private enum CaptureMode
+    {
+        ScreenBitBlt,
+        WindowBitBlt,
+        PrintWindow
     }
 }

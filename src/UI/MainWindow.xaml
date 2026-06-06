@@ -173,17 +173,93 @@
                                                 <ColumnDefinition Width="*" />
                                             </Grid.ColumnDefinitions>
 
-                                            <GroupBox Grid.Column="0" Header="Makro Zamanlayici" Margin="0,0,6,0" VerticalAlignment="Stretch">
-                                                <DockPanel>
-                                                    <Button DockPanel.Dock="Top" Content="Slot Ekle" Command="{Binding AddMacroSlotCommand}" HorizontalAlignment="Left" Margin="0,0,0,3" MinWidth="70" />
-                                                    <DataGrid ItemsSource="{Binding MacroSlots}" AutoGenerateColumns="False" CanUserAddRows="False" VerticalAlignment="Stretch">
-                                                        <DataGrid.Columns>
-                                                            <DataGridCheckBoxColumn Header="Aktif" Binding="{Binding IsEnabled}" Width="42" />
-                                                            <DataGridTextColumn Header="Sira" Binding="{Binding Order}" Width="38" />
-                                                            <DataGridTextColumn Header="Tus" Binding="{Binding Key}" Width="*" />
-                                                            <DataGridTextColumn Header="Sn" Binding="{Binding IntervalSeconds}" Width="52" />
-                                                        </DataGrid.Columns>
-                                                    </DataGrid>
+                                            <GroupBox Grid.Column="0" Header="Oto Atak" Margin="0,0,6,0" VerticalAlignment="Stretch" DataContext="{Binding AutoAttack}">
+                                                <DockPanel LastChildFill="True">
+                                                    <Grid DockPanel.Dock="Top" Margin="0,0,0,6">
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="Auto" />
+                                                            <ColumnDefinition Width="Auto" />
+                                                            <ColumnDefinition Width="Auto" />
+                                                            <ColumnDefinition Width="Auto" />
+                                                            <ColumnDefinition Width="Auto" />
+                                                            <ColumnDefinition Width="*" />
+                                                        </Grid.ColumnDefinitions>
+                                                        <Grid.RowDefinitions>
+                                                            <RowDefinition Height="Auto" />
+                                                            <RowDefinition Height="Auto" />
+                                                            <RowDefinition Height="Auto" />
+                                                            <RowDefinition Height="Auto" />
+                                                        </Grid.RowDefinitions>
+
+                                                        <CheckBox Grid.Row="0" Grid.Column="0" Content="Aktif" IsChecked="{Binding IsEnabled}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                                        <CheckBox Grid.Row="1" Grid.Column="0" Content="Hedef Sec" IsChecked="{Binding IsTargetAcquireEnabled}" VerticalAlignment="Center" Margin="0,6,8,0" />
+                                                        <TextBlock Grid.Row="1" Grid.Column="1" Text="Tus" VerticalAlignment="Center" Margin="0,6,4,0" />
+                                                        <TextBox Grid.Row="1" Grid.Column="2" Text="{Binding TargetAcquireKey, UpdateSourceTrigger=PropertyChanged}" Width="42" Margin="0,6,8,0" MaxLength="3" HorizontalContentAlignment="Center" />
+                                                        <TextBlock Grid.Row="1" Grid.Column="3" Text="Ms" VerticalAlignment="Center" Margin="0,6,4,0" />
+                                                        <TextBox Grid.Row="1" Grid.Column="4" Text="{Binding TargetRefreshIntervalMs, UpdateSourceTrigger=PropertyChanged}" Width="54" Margin="0,6,0,0" HorizontalContentAlignment="Center" />
+
+                                                        <TextBlock Grid.Row="2" Grid.Column="0" Text="Atk" VerticalAlignment="Center" Margin="0,6,4,0" />
+                                                        <TextBlock Grid.Row="2" Grid.Column="1" Text="Tus" VerticalAlignment="Center" Margin="0,6,4,0" />
+                                                        <TextBox Grid.Row="2" Grid.Column="2" Text="{Binding BasicAttackKey, UpdateSourceTrigger=PropertyChanged}" Width="42" Margin="0,6,8,0" MaxLength="3" HorizontalContentAlignment="Center" />
+                                                        <TextBlock Grid.Row="2" Grid.Column="3" Text="Ms" VerticalAlignment="Center" Margin="0,6,4,0" />
+                                                        <TextBox Grid.Row="2" Grid.Column="4" Text="{Binding AttackTickMs, UpdateSourceTrigger=PropertyChanged}" Width="54" Margin="0,6,0,0" HorizontalContentAlignment="Center" />
+
+                                                        <CheckBox Grid.Row="3" Grid.Column="0" Content="Mob Kisit" IsChecked="{Binding IsOcrEnabled}" VerticalAlignment="Center" Margin="0,6,8,0" />
+                                                        <TextBlock Grid.Row="3" Grid.Column="1" Text="Ms" VerticalAlignment="Center" Margin="0,6,4,0" />
+                                                        <TextBox Grid.Row="3" Grid.Column="2" Text="{Binding OcrIntervalMs, UpdateSourceTrigger=PropertyChanged}" Width="54" Margin="0,6,8,0" HorizontalContentAlignment="Center" />
+                                                        <StackPanel Grid.Row="3" Grid.Column="3" Grid.ColumnSpan="3" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,6,0,0">
+                                                            <Button Content="Alan" Command="{Binding DataContext.PickTargetNameAreaCommand, RelativeSource={RelativeSource AncestorType=ScrollViewer}}" Margin="0,0,6,0" MinWidth="42" Padding="6,2" />
+                                                            <Button Content="Oku" Command="{Binding DataContext.TestTargetOcrCommand, RelativeSource={RelativeSource AncestorType=ScrollViewer}}" MinWidth="42" Padding="6,2" />
+                                                        </StackPanel>
+                                                    </Grid>
+
+                                                    <TextBlock DockPanel.Dock="Top"
+                                                                   Text="{Binding DataContext.TargetOcrReadout, RelativeSource={RelativeSource AncestorType=ScrollViewer}}"
+                                                                   Foreground="{StaticResource MutedTextBrush}"
+                                                                   TextTrimming="CharacterEllipsis"
+                                                                   Margin="0,4,0,0" />
+
+                                                    <TabControl>
+                                                        <TabItem Header="Skill">
+                                                            <DockPanel>
+                                                                <Button DockPanel.Dock="Top" Content="Skill Ekle" Command="{Binding AddSkillCommand}" HorizontalAlignment="Left" Margin="0,0,0,3" MinWidth="70" />
+                                                                <DataGrid ItemsSource="{Binding Skills}" AutoGenerateColumns="False" CanUserAddRows="False" HeadersVisibility="Column">
+                                                                    <DataGrid.Columns>
+                                                                        <DataGridCheckBoxColumn Header="A" Binding="{Binding IsEnabled}" Width="26" />
+                                                                        <DataGridTextColumn Header="Ad" Binding="{Binding Name}" Width="*" />
+                                                                        <DataGridTextColumn Header="Tus" Binding="{Binding Key}" Width="42" />
+                                                                        <DataGridTextColumn Header="CD" Binding="{Binding CooldownMs}" Width="46" />
+                                                                        <DataGridTextColumn Header="Onc" Binding="{Binding Priority}" Width="40" />
+                                                                    </DataGrid.Columns>
+                                                                </DataGrid>
+                                                            </DockPanel>
+                                                        </TabItem>
+                                                        <TabItem Header="Mob">
+                                                            <DockPanel>
+                                                                <Grid DockPanel.Dock="Top" Margin="0,0,0,4">
+                                                                    <Grid.ColumnDefinitions>
+                                                                        <ColumnDefinition Width="Auto" />
+                                                                        <ColumnDefinition Width="54" />
+                                                                        <ColumnDefinition Width="Auto" />
+                                                                        <ColumnDefinition Width="54" />
+                                                                        <ColumnDefinition Width="*" />
+                                                                    </Grid.ColumnDefinitions>
+                                                                    <CheckBox Grid.Column="0" Content="Mob Kisit" IsChecked="{Binding IsOcrEnabled}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                                                    <TextBlock Grid.Column="1" Text="Ms" VerticalAlignment="Center" Margin="0,0,4,0" />
+                                                                    <TextBox Grid.Column="2" Text="{Binding OcrIntervalMs, UpdateSourceTrigger=PropertyChanged}" Width="54" HorizontalContentAlignment="Center" Margin="0,0,8,0" />
+                                                                    <Button Grid.Column="3" Content="Alan" Command="{Binding DataContext.PickTargetNameAreaCommand, RelativeSource={RelativeSource AncestorType=ScrollViewer}}" Margin="0,0,6,0" MinWidth="42" Padding="6,2" />
+                                                                    <Button Grid.Column="4" Content="Oku" Command="{Binding DataContext.TestTargetOcrCommand, RelativeSource={RelativeSource AncestorType=ScrollViewer}}" HorizontalAlignment="Left" MinWidth="42" Padding="6,2" />
+                                                                </Grid>
+                                                                <Button DockPanel.Dock="Top" Content="Mob Ekle" Command="{Binding AddTargetMobCommand}" HorizontalAlignment="Left" Margin="0,0,0,3" MinWidth="70" />
+                                                                <DataGrid ItemsSource="{Binding TargetMobs}" AutoGenerateColumns="False" CanUserAddRows="False" HeadersVisibility="Column">
+                                                                    <DataGrid.Columns>
+                                                                        <DataGridCheckBoxColumn Header="A" Binding="{Binding IsEnabled}" Width="26" />
+                                                                        <DataGridTextColumn Header="Mob Adi" Binding="{Binding Name}" Width="*" />
+                                                                    </DataGrid.Columns>
+                                                                </DataGrid>
+                                                            </DockPanel>
+                                                        </TabItem>
+                                                    </TabControl>
                                                 </DockPanel>
                                             </GroupBox>
 
@@ -305,7 +381,26 @@
 
                                     <TabItem Header="Other">
                                         <Grid Margin="0">
-                                            <GroupBox Header="Konum Tiklamalari">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+
+                                            <GroupBox Grid.Column="0" Header="Makro Zamanlayici" Margin="0,0,6,0" VerticalAlignment="Stretch">
+                                                <DockPanel>
+                                                    <Button DockPanel.Dock="Top" Content="Slot Ekle" Command="{Binding AddMacroSlotCommand}" HorizontalAlignment="Left" Margin="0,0,0,3" MinWidth="70" />
+                                                    <DataGrid ItemsSource="{Binding MacroSlots}" AutoGenerateColumns="False" CanUserAddRows="False" VerticalAlignment="Stretch">
+                                                        <DataGrid.Columns>
+                                                            <DataGridCheckBoxColumn Header="Aktif" Binding="{Binding IsEnabled}" Width="42" />
+                                                            <DataGridTextColumn Header="Sira" Binding="{Binding Order}" Width="38" />
+                                                            <DataGridTextColumn Header="Tus" Binding="{Binding Key}" Width="*" />
+                                                            <DataGridTextColumn Header="Sn" Binding="{Binding IntervalSeconds}" Width="52" />
+                                                        </DataGrid.Columns>
+                                                    </DataGrid>
+                                                </DockPanel>
+                                            </GroupBox>
+
+                                            <GroupBox Grid.Column="1" Header="Konum Tiklamalari">
                                                 <DataGrid ItemsSource="{Binding ClickSlots}" AutoGenerateColumns="False" CanUserAddRows="False" VerticalAlignment="Stretch">
                                                     <DataGrid.Columns>
                                                         <DataGridCheckBoxColumn Header="Aktif" Binding="{Binding IsEnabled}" Width="42" />
@@ -334,7 +429,12 @@
 
                     <DataTemplate DataType="{x:Type vm:MonitorTabViewModel}">
                         <Grid Margin="8">
-                            <GroupBox Header="Istemci Durumu">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="*" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+
+                            <GroupBox Header="Istemci Durumu" Margin="0,0,0,8">
                                 <DataGrid ItemsSource="{Binding Clients}"
                                           AutoGenerateColumns="False"
                                           IsReadOnly="True"
@@ -372,6 +472,36 @@
                                             </DataGridTemplateColumn.CellTemplate>
                                         </DataGridTemplateColumn>
                                         <DataGridTextColumn Header="Mesaj" Binding="{Binding LastMessage}" Width="2*" />
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                            </GroupBox>
+
+                            <GroupBox Grid.Row="1" Header="Parti Izle">
+                                <DataGrid ItemsSource="{Binding PartyMembers}"
+                                          AutoGenerateColumns="False"
+                                          IsReadOnly="True"
+                                          CanUserAddRows="False"
+                                          HeadersVisibility="Column">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="Client" Binding="{Binding ClientName}" Width="120" />
+                                        <DataGridTextColumn Header="Uye" Binding="{Binding MemberIndex}" Width="40" />
+                                        <DataGridTextColumn Header="Sec" Binding="{Binding SelectKey}" Width="44" />
+                                        <DataGridTemplateColumn Header="HP" Width="*">
+                                            <DataGridTemplateColumn.CellTemplate>
+                                                <DataTemplate>
+                                                    <Grid>
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="*" />
+                                                            <ColumnDefinition Width="54" />
+                                                        </Grid.ColumnDefinitions>
+                                                        <ProgressBar Grid.Column="0" Minimum="0" Maximum="100" Height="14" Value="{Binding CurrentHpPercent, Mode=OneWay}" Margin="0,1,8,0" />
+                                                        <TextBlock Grid.Column="1" Text="{Binding CurrentHpPercent, StringFormat={}{0}%}" />
+                                                    </Grid>
+                                                </DataTemplate>
+                                            </DataGridTemplateColumn.CellTemplate>
+                                        </DataGridTemplateColumn>
+                                        <DataGridTextColumn Header="Durum" Binding="{Binding Status}" Width="100" />
+                                        <DataGridTextColumn Header="Son Heal" Binding="{Binding LastHealText}" Width="80" />
                                     </DataGrid.Columns>
                                 </DataGrid>
                             </GroupBox>

@@ -75,6 +75,7 @@ public sealed class JsonProfileStore : IProfileStore
         foreach (var client in profile.Clients.Take(8))
         {
             client.Target ??= new WindowTargetSnapshot();
+            client.AutoAttack ??= new AutoAttackSettings();
             client.PartyHeal ??= new PartyHealSettings();
             client.PartyBuff ??= new PartyBuffSettings();
             client.PartyHeal.Target = client.Target;
@@ -96,6 +97,8 @@ public sealed class JsonProfileStore : IProfileStore
                 ];
             }
 
+            EnsureAutoAttack(client.AutoAttack);
+
             if (NeedsHealMigration(client.PartyHeal))
             {
                 CopyPartyHeal(profile.PartyHeal, client.PartyHeal);
@@ -112,6 +115,50 @@ public sealed class JsonProfileStore : IProfileStore
             client.PartyBuff.Members ??= PartyBuffMemberSettings.CreateDefaults();
             EnsurePartyHealMembers(client.PartyHeal);
             EnsurePartyBuffMembers(client.PartyBuff);
+        }
+    }
+
+    private static void EnsureAutoAttack(AutoAttackSettings settings)
+    {
+        if (string.IsNullOrWhiteSpace(settings.TargetAcquireKey))
+        {
+            settings.TargetAcquireKey = "Z";
+        }
+
+        if (string.IsNullOrWhiteSpace(settings.BasicAttackKey))
+        {
+            settings.BasicAttackKey = "R";
+        }
+
+        settings.TargetRefreshIntervalMs = Math.Max(100, settings.TargetRefreshIntervalMs);
+        settings.AttackTickMs = Math.Max(50, settings.AttackTickMs);
+        settings.OcrIntervalMs = Math.Max(100, settings.OcrIntervalMs);
+        if (settings.TargetNameArea.IsEmpty)
+        {
+            settings.TargetNameArea = new ClientRect(300, 80, 220, 28);
+        }
+        settings.TargetMobs ??= [];
+
+        if (settings.Skills.Count == 0)
+        {
+            settings.Skills.Add(new AttackSkillSettings { Name = "Skill 1", Key = "1", CooldownMs = 1000, CastMs = 0, Priority = 100 });
+            settings.Skills.Add(new AttackSkillSettings { Name = "Skill 2", Key = "2", CooldownMs = 1500, CastMs = 0, Priority = 90 });
+        }
+
+        foreach (var skill in settings.Skills)
+        {
+            if (string.IsNullOrWhiteSpace(skill.Name))
+            {
+                skill.Name = $"Skill {settings.Skills.IndexOf(skill) + 1}";
+            }
+
+            if (string.IsNullOrWhiteSpace(skill.Key))
+            {
+                skill.Key = "1";
+            }
+
+            skill.CooldownMs = Math.Max(50, skill.CooldownMs);
+            skill.Priority = Math.Clamp(skill.Priority, 1, 1000);
         }
     }
 

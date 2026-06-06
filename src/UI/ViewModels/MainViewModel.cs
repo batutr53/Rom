@@ -19,6 +19,7 @@ public sealed class MainViewModel : ObservableObject
         IProfileStore profileStore,
         IWindowTargetingService targeting,
         IWindowCaptureService capture,
+        ITextOcrService ocr,
         IInputRouter inputRouter,
         IInputSender inputSender,
         IInputActionQueue inputQueue,
@@ -34,11 +35,12 @@ public sealed class MainViewModel : ObservableObject
 
         Clients = new ObservableCollection<ClientViewModel>(
             profile.Clients.Take(8).Select(client =>
-                new ClientViewModel(client, targeting, capture, inputRouter, inputSender, inputQueue, selection, hwndPicker, log)));
+                new ClientViewModel(client, targeting, capture, ocr, inputRouter, inputSender, inputQueue, selection, hwndPicker, log)));
         SelectedClient = Clients.FirstOrDefault();
         Monitor = new MonitorTabViewModel(Clients);
         Tabs = new ObservableCollection<object>(Clients.Cast<object>().Append(Monitor));
         SelectedTab = SelectedClient;
+        UpdatePreviewActivity();
 
         SaveCommand = new AsyncRelayCommand(SaveAsync);
         RefreshAllCommand = new RelayCommand(() =>
@@ -112,10 +114,23 @@ public sealed class MainViewModel : ObservableObject
         get => _selectedTab;
         set
         {
-            if (SetProperty(ref _selectedTab, value) && value is ClientViewModel client)
+            if (SetProperty(ref _selectedTab, value))
             {
-                SelectedClient = client;
+                if (value is ClientViewModel client)
+                {
+                    SelectedClient = client;
+                }
+
+                UpdatePreviewActivity();
             }
+        }
+    }
+
+    private void UpdatePreviewActivity()
+    {
+        foreach (var client in Clients)
+        {
+            client.SetPreviewActive(ReferenceEquals(client, SelectedClient));
         }
     }
 
@@ -138,10 +153,14 @@ public sealed class MonitorTabViewModel
 {
     public MonitorTabViewModel(IEnumerable<ClientViewModel> clients)
     {
-        Clients = clients;
+        Clients = clients.ToList();
+        PartyMembers = Clients
+            .SelectMany(client => client.PartyHeal.Members.Select(member => new MonitorPartyMemberViewModel(client, member)))
+            .ToList();
     }
 
     public string Header => "Izle";
     public bool ShowStatusDot => false;
-    public IEnumerable<ClientViewModel> Clients { get; }
+    public IReadOnlyList<ClientViewModel> Clients { get; }
+    public IReadOnlyList<MonitorPartyMemberViewModel> PartyMembers { get; }
 }
