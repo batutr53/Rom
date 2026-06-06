@@ -20,6 +20,8 @@ public sealed class MainViewModel : ObservableObject
         IWindowTargetingService targeting,
         IWindowCaptureService capture,
         IInputRouter inputRouter,
+        IInputSender inputSender,
+        IInputActionQueue inputQueue,
         ISelectionOverlayService selection,
         IWindowHandlePickerService hwndPicker,
         LogViewModel log)
@@ -31,7 +33,8 @@ public sealed class MainViewModel : ObservableObject
         Log.DebugEnabled = profile.DebugEnabled;
 
         Clients = new ObservableCollection<ClientViewModel>(
-            profile.Clients.Take(8).Select(c => new ClientViewModel(c, targeting, capture, inputRouter, selection, hwndPicker, log)));
+            profile.Clients.Take(8).Select(client =>
+                new ClientViewModel(client, targeting, capture, inputRouter, inputSender, inputQueue, selection, hwndPicker, log)));
         SelectedClient = Clients.FirstOrDefault();
         Monitor = new MonitorTabViewModel(Clients);
         Tabs = new ObservableCollection<object>(Clients.Cast<object>().Append(Monitor));
@@ -62,7 +65,14 @@ public sealed class MainViewModel : ObservableObject
     public string ProfileName
     {
         get => Profile.Name;
-        set { if (Profile.Name != value) { Profile.Name = value; OnPropertyChanged(); } }
+        set
+        {
+            if (Profile.Name != value)
+            {
+                Profile.Name = value;
+                OnPropertyChanged();
+            }
+        }
     }
 
     public bool DebugEnabled
@@ -131,6 +141,7 @@ public sealed class MonitorTabViewModel
         Clients = clients;
     }
 
-    public string Header => "İzle";
+    public string Header => "Izle";
+    public bool ShowStatusDot => false;
     public IEnumerable<ClientViewModel> Clients { get; }
 }

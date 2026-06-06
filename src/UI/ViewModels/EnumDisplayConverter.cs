@@ -10,11 +10,14 @@ public sealed class EnumDisplayConverter : IValueConverter
     {
         return value switch
         {
-            InputDispatchMode.PostMessage => "Arka Plan Mesajı",
+            InputDispatchMode.PostMessage => "Arka Plan Mesaji",
             InputDispatchMode.SendMessage => "Senkron Mesaj",
-            InputDispatchMode.ForegroundSendInput => "Öne Al ve Gönder",
-            BarTriggerMode.FillPercent => "Doluluk Yüzdesi",
-            BarTriggerMode.ThresholdPixelColor => "Eşik Rengi",
+            InputDispatchMode.ForegroundSendInput => "One Al ve Gonder",
+            BarTriggerMode.FillPercent => "Doluluk Yuzdesi",
+            BarTriggerMode.ThresholdPixelColor => "Esik Rengi",
+            PartyBuffMode.BuffAndAc => "Buff + AC",
+            PartyBuffMode.OnlyBuff => "Sadece Buff",
+            PartyBuffMode.OnlyAc => "Sadece AC",
             _ => value?.ToString() ?? string.Empty
         };
     }

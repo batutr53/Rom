@@ -18,12 +18,14 @@ public partial class App : Application
         IProfileStore profiles = new JsonProfileStore();
         IWindowTargetingService targeting = new WindowTargetingService();
         IInputRouter input = new BackgroundInputRouter(log);
+        IInputActionQueue queue = new InputActionQueue(log);
+        IInputSender inputSender = new QueuedInputSender(input, queue);
         IWindowCaptureService capture = new WindowCaptureService(log);
         ISelectionOverlayService selection = new SelectionOverlayService();
         IWindowHandlePickerService hwndPicker = new WindowHandlePickerService(targeting, log);
 
         var profile = await profiles.LoadAsync("Default", CancellationToken.None).ConfigureAwait(true);
-        var viewModel = new MainViewModel(profile, profiles, targeting, capture, input, selection, hwndPicker, log);
+        var viewModel = new MainViewModel(profile, profiles, targeting, capture, input, inputSender, queue, selection, hwndPicker, log);
 
         var window = new MainWindow { DataContext = viewModel };
         MainWindow = window;

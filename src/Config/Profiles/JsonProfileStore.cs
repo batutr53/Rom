@@ -64,13 +64,22 @@ public sealed class JsonProfileStore : IProfileStore
     private static void EnsureEightClients(AppProfile profile)
     {
         profile.Clients ??= [];
+        profile.PartyHeal ??= new PartyHealSettings();
+        profile.PartyBuff ??= new PartyBuffSettings();
+
         for (var index = profile.Clients.Count + 1; index <= 8; index++)
         {
             profile.Clients.Add(ClientProfile.CreateDefault(index));
         }
 
-        foreach (var client in profile.Clients)
+        foreach (var client in profile.Clients.Take(8))
         {
+            client.Target ??= new WindowTargetSnapshot();
+            client.PartyHeal ??= new PartyHealSettings();
+            client.PartyBuff ??= new PartyBuffSettings();
+            client.PartyHeal.Target = client.Target;
+            client.PartyBuff.Target = client.Target;
+
             if (client.MacroSlots.Count == 0)
             {
                 client.MacroSlots = Enumerable.Range(1, 8).Select(MacroSlotSettings.CreateDefault).ToList();
@@ -85,6 +94,109 @@ public sealed class JsonProfileStore : IProfileStore
                     new ClickSlotSettings { Name = "Extra2", PeriodMs = 2000 },
                     new ClickSlotSettings { Name = "Extra3", PeriodMs = 2500 }
                 ];
+            }
+
+            if (NeedsHealMigration(client.PartyHeal))
+            {
+                CopyPartyHeal(profile.PartyHeal, client.PartyHeal);
+                client.PartyHeal.Target = client.Target;
+            }
+
+            if (NeedsBuffMigration(client.PartyBuff))
+            {
+                CopyPartyBuff(profile.PartyBuff, client.PartyBuff);
+                client.PartyBuff.Target = client.Target;
+            }
+
+            client.PartyHeal.Members ??= PartyMemberHealSettings.CreateDefaults();
+            client.PartyBuff.Members ??= PartyBuffMemberSettings.CreateDefaults();
+            EnsurePartyHealMembers(client.PartyHeal);
+            EnsurePartyBuffMembers(client.PartyBuff);
+        }
+    }
+
+    private static bool NeedsHealMigration(PartyHealSettings settings)
+    {
+        return string.IsNullOrWhiteSpace(settings.HealKey) || settings.Members.Count == 0;
+    }
+
+    private static bool NeedsBuffMigration(PartyBuffSettings settings)
+    {
+        return (string.IsNullOrWhiteSpace(settings.BuffKey) && string.IsNullOrWhiteSpace(settings.AcKey)) || settings.Members.Count == 0;
+    }
+
+    private static void CopyPartyHeal(PartyHealSettings source, PartyHealSettings target)
+    {
+        target.IsEnabled = source.IsEnabled;
+        target.HealKey = source.HealKey;
+        target.GlobalThresholdPercent = source.GlobalThresholdPercent;
+        target.ScanIntervalMs = source.ScanIntervalMs;
+        target.SelectionDelayMs = source.SelectionDelayMs;
+        target.HealCooldownMs = source.HealCooldownMs;
+        target.GlobalPauseBetweenActionsMs = source.GlobalPauseBetweenActionsMs;
+        target.HysteresisPercent = source.HysteresisPercent;
+        target.Members = source.Members.Select(member => new PartyMemberHealSettings
+        {
+            Index = member.Index,
+            IsEnabled = member.IsEnabled,
+            SelectKey = member.SelectKey,
+            Area = member.Area,
+            ReferenceColor = member.ReferenceColor,
+            ColorTolerance = member.ColorTolerance,
+            ThresholdPercent = member.ThresholdPercent,
+            MinRepeatHealDelayMs = member.MinRepeatHealDelayMs
+        }).ToList();
+    }
+
+    private static void CopyPartyBuff(PartyBuffSettings source, PartyBuffSettings target)
+    {
+        target.IsEnabled = source.IsEnabled;
+        target.BuffKey = source.BuffKey;
+        target.AcKey = source.AcKey;
+        target.IntervalSeconds = source.IntervalSeconds;
+        target.SelectionDelayMs = source.SelectionDelayMs;
+        target.BuffCastDelayMs = source.BuffCastDelayMs;
+        target.AcCastDelayMs = source.AcCastDelayMs;
+        target.GlobalPauseBetweenMembersMs = source.GlobalPauseBetweenMembersMs;
+        target.Mode = source.Mode;
+        target.Members = source.Members.Select(member => new PartyBuffMemberSettings
+        {
+            Index = member.Index,
+            IsEnabled = member.IsEnabled,
+            SelectKey = member.SelectKey
+        }).ToList();
+    }
+
+    private static void EnsurePartyHealMembers(PartyHealSettings settings)
+    {
+        var defaults = PartyMemberHealSettings.CreateDefaults();
+        for (var index = settings.Members.Count + 1; index <= 8; index++)
+        {
+            settings.Members.Add(defaults[index - 1]);
+        }
+
+        foreach (var member in settings.Members.Take(8))
+        {
+            if (string.IsNullOrWhiteSpace(member.SelectKey))
+            {
+                member.SelectKey = defaults[Math.Clamp(member.Index - 1, 0, 7)].SelectKey;
+            }
+        }
+    }
+
+    private static void EnsurePartyBuffMembers(PartyBuffSettings settings)
+    {
+        var defaults = PartyBuffMemberSettings.CreateDefaults();
+        for (var index = settings.Members.Count + 1; index <= 8; index++)
+        {
+            settings.Members.Add(defaults[index - 1]);
+        }
+
+        foreach (var member in settings.Members.Take(8))
+        {
+            if (string.IsNullOrWhiteSpace(member.SelectKey))
+            {
+                member.SelectKey = defaults[Math.Clamp(member.Index - 1, 0, 7)].SelectKey;
             }
         }
     }

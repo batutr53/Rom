@@ -5,8 +5,12 @@ public sealed class AppProfile
     public string Name { get; set; } = "Default";
     public bool DebugEnabled { get; set; }
     public List<ClientProfile> Clients { get; set; } = Enumerable.Range(1, 8)
-        .Select(index => ClientProfile.CreateDefault(index))
+        .Select(ClientProfile.CreateDefault)
         .ToList();
+
+    // Legacy app-level party settings are kept only for migration from older profiles.
+    public PartyHealSettings PartyHeal { get; set; } = new();
+    public PartyBuffSettings PartyBuff { get; set; } = new();
 }
 
 public sealed class ClientProfile
@@ -19,14 +23,18 @@ public sealed class ClientProfile
     public BarWatcherSettings Mp { get; set; } = BarWatcherSettings.CreateMpDefault();
     public List<MacroSlotSettings> MacroSlots { get; set; } = [];
     public List<ClickSlotSettings> ClickSlots { get; set; } = [];
+    public PartyHealSettings PartyHeal { get; set; } = new();
+    public PartyBuffSettings PartyBuff { get; set; } = new();
     public ClientRuntimeStats Stats { get; set; } = new();
 
     public static ClientProfile CreateDefault(int index)
     {
+        var target = new WindowTargetSnapshot();
         return new ClientProfile
         {
             Index = index,
-            Name = $"İstemci {index}",
+            Name = $"Istemci {index}",
+            Target = target,
             MacroSlots = Enumerable.Range(1, 8).Select(MacroSlotSettings.CreateDefault).ToList(),
             ClickSlots =
             [
@@ -34,7 +42,9 @@ public sealed class ClientProfile
                 new ClickSlotSettings { Name = "Extra1", PeriodMs = 1500 },
                 new ClickSlotSettings { Name = "Extra2", PeriodMs = 2000 },
                 new ClickSlotSettings { Name = "Extra3", PeriodMs = 2500 }
-            ]
+            ],
+            PartyHeal = new PartyHealSettings { Target = target },
+            PartyBuff = new PartyBuffSettings { Target = target }
         };
     }
 }
@@ -127,7 +137,7 @@ public sealed class ClientRuntimeStats
     public double LastMpPercent { get; set; }
     public RgbColor LastSampleColor { get; set; }
     public DateTimeOffset LastInputAt { get; set; }
-    public string LastMessage { get; set; } = "Boşta";
+    public string LastMessage { get; set; } = "Bosta";
 }
 
 public enum BarTriggerMode

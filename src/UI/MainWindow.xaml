@@ -12,6 +12,7 @@
         MinWidth="900">
     <Window.Resources>
         <vm:EnumDisplayConverter x:Key="EnumDisplayConverter" />
+        <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
     </Window.Resources>
     <DockPanel LastChildFill="True" Background="{StaticResource AppBackgroundBrush}">
         <Border DockPanel.Dock="Top"
@@ -30,10 +31,10 @@
                 <TextBlock Grid.Column="0" Text="Profil" VerticalAlignment="Center" Foreground="{StaticResource MutedTextBrush}" Margin="0,0,8,0" />
                 <TextBox Grid.Column="1" Text="{Binding ProfileName, UpdateSourceTrigger=PropertyChanged}" />
                 <StackPanel Grid.Column="3" Orientation="Horizontal" HorizontalAlignment="Right">
-                    <CheckBox Content="Hata Ayıkla" IsChecked="{Binding DebugEnabled}" VerticalAlignment="Center" Margin="0,0,12,0" />
+                    <CheckBox Content="Hata Ayikla" IsChecked="{Binding DebugEnabled}" VerticalAlignment="Center" Margin="0,0,12,0" />
                     <Button Content="Pencereleri Yenile" Command="{Binding RefreshAllCommand}" />
                     <Button Content="Kaydet" Command="{Binding SaveCommand}" />
-                    <Button Content="Tümünü Durdur" Command="{Binding StopAllCommand}" />
+                    <Button Content="Tumunu Durdur" Command="{Binding StopAllCommand}" />
                 </StackPanel>
             </Grid>
         </Border>
@@ -51,7 +52,15 @@
                         BorderBrush="{StaticResource LineBrush}">
                 <TabControl.ItemTemplate>
                     <DataTemplate>
-                        <TextBlock Text="{Binding Header}" />
+                        <StackPanel Orientation="Horizontal">
+                            <Ellipse Width="8"
+                                     Height="8"
+                                     Margin="0,0,6,0"
+                                     VerticalAlignment="Center"
+                                     Fill="{Binding StatusBrush}"
+                                     Visibility="{Binding ShowStatusDot, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                            <TextBlock Text="{Binding Header}" VerticalAlignment="Center" />
+                        </StackPanel>
                     </DataTemplate>
                 </TabControl.ItemTemplate>
                 <TabControl.Resources>
@@ -86,7 +95,7 @@
                                             <TextBox Width="150" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" />
                                         </StackPanel>
                                         <StackPanel Grid.Row="1" Grid.ColumnSpan="2" Orientation="Horizontal" HorizontalAlignment="Left" Margin="0,0,0,6">
-                                            <Button Content="Pencere Seç" Command="{Binding PickHwndCommand}" />
+                                            <Button Content="Pencere Sec" Command="{Binding PickHwndCommand}" />
                                         </StackPanel>
                                         <StackPanel Grid.Row="2" Grid.ColumnSpan="2">
                                             <TextBlock Text="{Binding TargetTitle}" />
@@ -97,116 +106,242 @@
                                     </Grid>
                                 </GroupBox>
 
-                                <GroupBox Grid.Column="1" Header="HP İzleyici" Margin="0,0,8,8" DataContext="{Binding Hp}">
+                                <GroupBox Grid.Column="1" Header="HP Izleyici" Margin="0,0,8,8" DataContext="{Binding Hp}">
                                     <Grid>
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="30" />
+                                            <ColumnDefinition Width="Auto" />
                                             <ColumnDefinition Width="34" />
                                             <ColumnDefinition Width="Auto" />
-                                            <ColumnDefinition Width="38" />
-                                            <ColumnDefinition Width="Auto" />
-                                            <ColumnDefinition Width="58" />
+                                            <ColumnDefinition Width="*" />
                                         </Grid.ColumnDefinitions>
                                         <Grid.RowDefinitions>
                                             <RowDefinition Height="Auto" />
                                             <RowDefinition Height="Auto" />
                                             <RowDefinition Height="Auto" />
-                                            <RowDefinition Height="Auto" />
-                                            <RowDefinition Height="Auto" />
                                         </Grid.RowDefinitions>
                                         <CheckBox Grid.Row="0" Grid.ColumnSpan="2" Content="Aktif" IsChecked="{Binding IsEnabled}" />
-                                        <Button Grid.Row="0" Grid.Column="5" Content="Alan Seç" Command="{Binding DataContext.PickHpAreaCommand, RelativeSource={RelativeSource AncestorType=ScrollViewer}}" />
+                                        <Button Grid.Row="0" Grid.Column="5" Content="Alan Sec" Command="{Binding DataContext.PickHpAreaCommand, RelativeSource={RelativeSource AncestorType=ScrollViewer}}" HorizontalAlignment="Stretch" MinWidth="64" Padding="8,2" />
                                         <TextBlock Grid.Row="1" Grid.Column="0" Text="%" Margin="0,4,4,0" />
-                                        <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding ThresholdPercent, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,6,0" MaxLength="2" />
-                                        <TextBlock Grid.Row="1" Grid.Column="2" Text="Tuş" Margin="0,4,4,0" />
-                                        <TextBox Grid.Row="1" Grid.Column="3" Text="{Binding Key, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,6,0" MaxLength="2" />
+                                        <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding ThresholdPercent, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,4,0" MaxLength="2" HorizontalContentAlignment="Center" />
+                                        <TextBlock Grid.Row="1" Grid.Column="2" Text="Tus" Margin="0,4,4,0" />
+                                        <TextBox Grid.Row="1" Grid.Column="3" Text="{Binding Key, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,4,0" MaxLength="2" HorizontalContentAlignment="Center" />
                                         <TextBlock Grid.Row="1" Grid.Column="4" Text="Sn" Margin="0,4,4,0" />
-                                        <TextBox Grid.Row="1" Grid.Column="5" Text="{Binding CooldownMs, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,0,0" />
+                                        <TextBox Grid.Row="1" Grid.Column="5" Text="{Binding CooldownMs, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,0,0" MinWidth="54" HorizontalContentAlignment="Center" />
                                         <Border Grid.Row="2" Grid.ColumnSpan="6" Height="28" Margin="0,6,0,0" Background="#FF05080D" BorderBrush="{StaticResource LineBrush}" BorderThickness="1">
                                             <Image Source="{Binding DataContext.HpPreview, RelativeSource={RelativeSource AncestorType=ScrollViewer}}" Stretch="Fill" SnapsToDevicePixels="True" />
                                         </Border>
                                     </Grid>
                                 </GroupBox>
 
-                                <GroupBox Grid.Column="2" Header="MP İzleyici" DataContext="{Binding Mp}">
+                                <GroupBox Grid.Column="2" Header="MP Izleyici" DataContext="{Binding Mp}">
                                     <Grid>
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="30" />
+                                            <ColumnDefinition Width="Auto" />
                                             <ColumnDefinition Width="34" />
                                             <ColumnDefinition Width="Auto" />
-                                            <ColumnDefinition Width="38" />
-                                            <ColumnDefinition Width="Auto" />
-                                            <ColumnDefinition Width="58" />
+                                            <ColumnDefinition Width="*" />
                                         </Grid.ColumnDefinitions>
                                         <Grid.RowDefinitions>
                                             <RowDefinition Height="Auto" />
                                             <RowDefinition Height="Auto" />
                                             <RowDefinition Height="Auto" />
-                                            <RowDefinition Height="Auto" />
-                                            <RowDefinition Height="Auto" />
-                                            <RowDefinition Height="Auto" />
                                         </Grid.RowDefinitions>
                                         <CheckBox Grid.Row="0" Grid.ColumnSpan="2" Content="Aktif" IsChecked="{Binding IsEnabled}" />
-                                        <Button Grid.Row="0" Grid.Column="5" Content="Alan Seç" Command="{Binding DataContext.PickMpAreaCommand, RelativeSource={RelativeSource AncestorType=ScrollViewer}}" />
+                                        <Button Grid.Row="0" Grid.Column="5" Content="Alan Sec" Command="{Binding DataContext.PickMpAreaCommand, RelativeSource={RelativeSource AncestorType=ScrollViewer}}" HorizontalAlignment="Stretch" MinWidth="64" Padding="8,2" />
                                         <TextBlock Grid.Row="1" Grid.Column="0" Text="%" Margin="0,4,4,0" />
-                                        <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding ThresholdPercent, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,6,0" MaxLength="2" />
-                                        <TextBlock Grid.Row="1" Grid.Column="2" Text="Tuş" Margin="0,4,4,0" />
-                                        <TextBox Grid.Row="1" Grid.Column="3" Text="{Binding Key, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,6,0" MaxLength="2" />
+                                        <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding ThresholdPercent, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,4,0" MaxLength="2" HorizontalContentAlignment="Center" />
+                                        <TextBlock Grid.Row="1" Grid.Column="2" Text="Tus" Margin="0,4,4,0" />
+                                        <TextBox Grid.Row="1" Grid.Column="3" Text="{Binding Key, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,4,0" MaxLength="2" HorizontalContentAlignment="Center" />
                                         <TextBlock Grid.Row="1" Grid.Column="4" Text="Sn" Margin="0,4,4,0" />
-                                        <TextBox Grid.Row="1" Grid.Column="5" Text="{Binding CooldownMs, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,0,0" />
+                                        <TextBox Grid.Row="1" Grid.Column="5" Text="{Binding CooldownMs, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,0,0" MinWidth="54" HorizontalContentAlignment="Center" />
                                         <Border Grid.Row="2" Grid.ColumnSpan="6" Height="28" Margin="0,6,0,0" Background="#FF05080D" BorderBrush="{StaticResource LineBrush}" BorderThickness="1">
                                             <Image Source="{Binding DataContext.MpPreview, RelativeSource={RelativeSource AncestorType=ScrollViewer}}" Stretch="Fill" SnapsToDevicePixels="True" />
                                         </Border>
                                     </Grid>
                                 </GroupBox>
 
-                                <GroupBox Grid.Row="2" Grid.Column="0" Header="Makro Zamanlayıcı" Margin="0,0,8,8" VerticalAlignment="Stretch">
-                                    <DockPanel>
-                                        <Button DockPanel.Dock="Top" Content="Slot Ekle" Command="{Binding AddMacroSlotCommand}" HorizontalAlignment="Left" Margin="0,0,0,3" MinWidth="70" />
-                                        <DataGrid ItemsSource="{Binding MacroSlots}" AutoGenerateColumns="False" CanUserAddRows="False" VerticalAlignment="Stretch">
-                                            <DataGrid.Columns>
-                                                <DataGridCheckBoxColumn Header="Aktif" Binding="{Binding IsEnabled}" Width="42" />
-                                                <DataGridTextColumn Header="Sıra" Binding="{Binding Order}" Width="38" />
-                                                <DataGridTextColumn Header="Tuş" Binding="{Binding Key}" Width="*" />
-                                                <DataGridTextColumn Header="Sn" Binding="{Binding IntervalSeconds}" Width="52" />
-                                            </DataGrid.Columns>
-                                        </DataGrid>
-                                    </DockPanel>
-                                </GroupBox>
+                                <TabControl Grid.Row="2" Grid.ColumnSpan="3" Margin="0,0,0,8">
+                                    <TabItem Header="Main">
+                                        <Grid Margin="0">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
 
-                                <GroupBox Grid.Row="2" Grid.Column="1" Header="Konum Tıklamaları" Margin="0,0,8,8" VerticalAlignment="Stretch">
-                                    <DataGrid ItemsSource="{Binding ClickSlots}" AutoGenerateColumns="False" CanUserAddRows="False" VerticalAlignment="Stretch">
-                                        <DataGrid.Columns>
-                                            <DataGridCheckBoxColumn Header="Aktif" Binding="{Binding IsEnabled}" Width="42" />
-                                            <DataGridTextColumn Header="Ad" Binding="{Binding Name}" Width="*" />
-                                            <DataGridTextColumn Header="X" Binding="{Binding X}" Width="38" />
-                                            <DataGridTextColumn Header="Y" Binding="{Binding Y}" Width="38" />
-                                            <DataGridTextColumn Header="Ms" Binding="{Binding PeriodMs}" Width="48" />
-                                            <DataGridTemplateColumn Header="Seç" Width="48">
-                                                <DataGridTemplateColumn.CellTemplate>
-                                                    <DataTemplate>
-                                                        <Button Content="Seç"
-                                                                Command="{Binding DataContext.PickClickPointCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
-                                                                CommandParameter="{Binding}" />
-                                                    </DataTemplate>
-                                                </DataGridTemplateColumn.CellTemplate>
-                                            </DataGridTemplateColumn>
-                                        </DataGrid.Columns>
-                                    </DataGrid>
-                                </GroupBox>
+                                            <GroupBox Grid.Column="0" Header="Makro Zamanlayici" Margin="0,0,6,0" VerticalAlignment="Stretch">
+                                                <DockPanel>
+                                                    <Button DockPanel.Dock="Top" Content="Slot Ekle" Command="{Binding AddMacroSlotCommand}" HorizontalAlignment="Left" Margin="0,0,0,3" MinWidth="70" />
+                                                    <DataGrid ItemsSource="{Binding MacroSlots}" AutoGenerateColumns="False" CanUserAddRows="False" VerticalAlignment="Stretch">
+                                                        <DataGrid.Columns>
+                                                            <DataGridCheckBoxColumn Header="Aktif" Binding="{Binding IsEnabled}" Width="42" />
+                                                            <DataGridTextColumn Header="Sira" Binding="{Binding Order}" Width="38" />
+                                                            <DataGridTextColumn Header="Tus" Binding="{Binding Key}" Width="*" />
+                                                            <DataGridTextColumn Header="Sn" Binding="{Binding IntervalSeconds}" Width="52" />
+                                                        </DataGrid.Columns>
+                                                    </DataGrid>
+                                                </DockPanel>
+                                            </GroupBox>
+
+                                            <GroupBox Grid.Column="1" Header="Parti Heal" Margin="0,0,6,0" DataContext="{Binding PartyHeal}">
+                                                    <DockPanel LastChildFill="True">
+                                                        <Grid DockPanel.Dock="Top" Margin="0,0,0,6">
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="Auto" />
+                                                                <ColumnDefinition Width="34" />
+                                                                <ColumnDefinition Width="Auto" />
+                                                                <ColumnDefinition Width="34" />
+                                                                <ColumnDefinition Width="Auto" />
+                                                                <ColumnDefinition Width="54" />
+                                                                <ColumnDefinition Width="*" />
+                                                            </Grid.ColumnDefinitions>
+                                                            <Grid.RowDefinitions>
+                                                                <RowDefinition Height="Auto" />
+                                                                <RowDefinition Height="Auto" />
+                                                            </Grid.RowDefinitions>
+
+                                                            <CheckBox Grid.Row="0" Grid.Column="0" Content="Aktif" IsChecked="{Binding IsEnabled}" Margin="0,0,6,0" />
+                                                            <TextBlock Grid.Row="0" Grid.Column="1" Text="%" VerticalAlignment="Center" Margin="0,0,4,0" />
+                                                            <TextBox Grid.Row="0" Grid.Column="2" Text="{Binding GlobalThresholdPercent, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,6,0" MaxLength="2" />
+                                                            <TextBlock Grid.Row="0" Grid.Column="3" Text="Tus" VerticalAlignment="Center" Margin="0,0,4,0" />
+                                                            <TextBox Grid.Row="0" Grid.Column="4" Text="{Binding HealKey, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,6,0" MaxLength="3" />
+                                                            <TextBlock Grid.Row="0" Grid.Column="5" Text="Ms" VerticalAlignment="Center" Margin="0,0,4,0" />
+                                                            <TextBox Grid.Row="0" Grid.Column="6" Text="{Binding HealCooldownMs, UpdateSourceTrigger=PropertyChanged}" />
+
+                                                            <TextBlock Grid.Row="1" Grid.Column="0" Text="Tarama" VerticalAlignment="Center" Margin="0,6,6,0" />
+                                                            <TextBox Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding ScanIntervalMs, UpdateSourceTrigger=PropertyChanged}" Margin="0,6,6,0" />
+                                                            <TextBlock Grid.Row="1" Grid.Column="3" Text="Secim" VerticalAlignment="Center" Margin="0,6,4,0" />
+                                                            <TextBox Grid.Row="1" Grid.Column="4" Grid.ColumnSpan="2" Text="{Binding SelectionDelayMs, UpdateSourceTrigger=PropertyChanged}" Margin="0,6,6,0" />
+                                                            <StackPanel Grid.Row="1" Grid.Column="6" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,6,0,0">
+                                                                <Button Content="Baslat" Command="{Binding StartCommand}" Margin="0,0,6,0" MinWidth="56" />
+                                                                <Button Content="Durdur" Command="{Binding StopCommand}" MinWidth="56" />
+                                                            </StackPanel>
+                                                        </Grid>
+
+                                                        <DataGrid ItemsSource="{Binding Members}" AutoGenerateColumns="False" CanUserAddRows="False" HeadersVisibility="Column">
+                                                            <DataGrid.Columns>
+                                                                <DataGridCheckBoxColumn Header="A" Binding="{Binding IsEnabled}" Width="26" />
+                                                                <DataGridTextColumn Header="No" Binding="{Binding Index}" Width="30" IsReadOnly="True" />
+                                                                <DataGridTextColumn Header="Sec" Binding="{Binding SelectKey}" Width="36" />
+                                                                <DataGridTextColumn Header="%" Binding="{Binding ThresholdPercent}" Width="32" />
+                                                                <DataGridTemplateColumn Header="Alan" Width="42">
+                                                                    <DataGridTemplateColumn.CellTemplate>
+                                                                        <DataTemplate>
+                                                                            <Button Content="Sec" Command="{Binding PickAreaCommand}" />
+                                                                        </DataTemplate>
+                                                                    </DataGridTemplateColumn.CellTemplate>
+                                                                </DataGridTemplateColumn>
+                                                                <DataGridTemplateColumn Header="Oku" Width="42">
+                                                                    <DataGridTemplateColumn.CellTemplate>
+                                                                        <DataTemplate>
+                                                                            <Button Content="Oku" Command="{Binding TestReadCommand}" />
+                                                                        </DataTemplate>
+                                                                    </DataGridTemplateColumn.CellTemplate>
+                                                                </DataGridTemplateColumn>
+                                                            </DataGrid.Columns>
+                                                        </DataGrid>
+                                                    </DockPanel>
+                                            </GroupBox>
+
+                                            <GroupBox Grid.Column="2" Header="Parti Buff" DataContext="{Binding PartyBuff}">
+                                                    <DockPanel LastChildFill="True">
+                                                        <Grid DockPanel.Dock="Top" Margin="0,0,0,6">
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="Auto" />
+                                                                <ColumnDefinition Width="38" />
+                                                                <ColumnDefinition Width="Auto" />
+                                                                <ColumnDefinition Width="38" />
+                                                                <ColumnDefinition Width="Auto" />
+                                                                <ColumnDefinition Width="54" />
+                                                                <ColumnDefinition Width="*" />
+                                                            </Grid.ColumnDefinitions>
+                                                            <Grid.RowDefinitions>
+                                                                <RowDefinition Height="Auto" />
+                                                                <RowDefinition Height="Auto" />
+                                                            </Grid.RowDefinitions>
+
+                                                            <CheckBox Grid.Row="0" Grid.Column="0" Content="Aktif" IsChecked="{Binding IsEnabled}" Margin="0,0,6,0" />
+                                                            <TextBlock Grid.Row="0" Grid.Column="1" Text="B" VerticalAlignment="Center" Margin="0,0,4,0" />
+                                                            <TextBox Grid.Row="0" Grid.Column="2" Text="{Binding BuffKey, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,6,0" MaxLength="3" />
+                                                            <TextBlock Grid.Row="0" Grid.Column="3" Text="AC" VerticalAlignment="Center" Margin="0,0,4,0" />
+                                                            <TextBox Grid.Row="0" Grid.Column="4" Text="{Binding AcKey, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,6,0" MaxLength="3" />
+                                                            <TextBlock Grid.Row="0" Grid.Column="5" Text="Sn" VerticalAlignment="Center" Margin="0,0,4,0" />
+                                                            <TextBox Grid.Row="0" Grid.Column="6" Text="{Binding IntervalSeconds, UpdateSourceTrigger=PropertyChanged}" />
+
+                                                            <ComboBox Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="3"
+                                                                      ItemsSource="{Binding Modes}"
+                                                                      SelectedItem="{Binding Mode}"
+                                                                      Margin="0,6,6,0">
+                                                                <ComboBox.ItemTemplate>
+                                                                    <DataTemplate>
+                                                                        <TextBlock Text="{Binding Converter={StaticResource EnumDisplayConverter}}" />
+                                                                    </DataTemplate>
+                                                                </ComboBox.ItemTemplate>
+                                                            </ComboBox>
+                                                            <TextBlock Grid.Row="1" Grid.Column="3" Text="Ms" VerticalAlignment="Center" Margin="0,6,4,0" />
+                                                            <TextBox Grid.Row="1" Grid.Column="4" Grid.ColumnSpan="2" Text="{Binding SelectionDelayMs, UpdateSourceTrigger=PropertyChanged}" Margin="0,6,6,0" />
+                                                            <StackPanel Grid.Row="1" Grid.Column="6" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,6,0,0">
+                                                                <Button Content="Baslat" Command="{Binding StartCommand}" Margin="0,0,6,0" MinWidth="56" />
+                                                                <Button Content="Durdur" Command="{Binding StopCommand}" MinWidth="56" />
+                                                            </StackPanel>
+                                                        </Grid>
+
+                                                        <DataGrid ItemsSource="{Binding Members}" AutoGenerateColumns="False" CanUserAddRows="False" HeadersVisibility="Column">
+                                                            <DataGrid.Columns>
+                                                                <DataGridCheckBoxColumn Header="A" Binding="{Binding IsEnabled}" Width="26" />
+                                                                <DataGridTextColumn Header="No" Binding="{Binding Index}" Width="30" IsReadOnly="True" />
+                                                                <DataGridTextColumn Header="Sec" Binding="{Binding SelectKey}" Width="36" />
+                                                                <DataGridTextColumn Header="Durum" Binding="{Binding Status}" Width="*" IsReadOnly="True" />
+                                                            </DataGrid.Columns>
+                                                        </DataGrid>
+                                                    </DockPanel>
+                                            </GroupBox>
+                                        </Grid>
+                                    </TabItem>
+
+                                    <TabItem Header="Other">
+                                        <Grid Margin="0">
+                                            <GroupBox Header="Konum Tiklamalari">
+                                                <DataGrid ItemsSource="{Binding ClickSlots}" AutoGenerateColumns="False" CanUserAddRows="False" VerticalAlignment="Stretch">
+                                                    <DataGrid.Columns>
+                                                        <DataGridCheckBoxColumn Header="Aktif" Binding="{Binding IsEnabled}" Width="42" />
+                                                        <DataGridTextColumn Header="Ad" Binding="{Binding Name}" Width="*" />
+                                                        <DataGridTextColumn Header="X" Binding="{Binding X}" Width="38" />
+                                                        <DataGridTextColumn Header="Y" Binding="{Binding Y}" Width="38" />
+                                                        <DataGridTextColumn Header="Ms" Binding="{Binding PeriodMs}" Width="48" />
+                                                        <DataGridTemplateColumn Header="Sec" Width="48">
+                                                            <DataGridTemplateColumn.CellTemplate>
+                                                                <DataTemplate>
+                                                                    <Button Content="Sec"
+                                                                            Command="{Binding DataContext.PickClickPointCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                                            CommandParameter="{Binding}" />
+                                                                </DataTemplate>
+                                                            </DataGridTemplateColumn.CellTemplate>
+                                                        </DataGridTemplateColumn>
+                                                    </DataGrid.Columns>
+                                                </DataGrid>
+                                            </GroupBox>
+                                        </Grid>
+                                    </TabItem>
+                                </TabControl>
                             </Grid>
                         </ScrollViewer>
                     </DataTemplate>
+
                     <DataTemplate DataType="{x:Type vm:MonitorTabViewModel}">
                         <Grid Margin="8">
-                            <GroupBox Header="İstemci Durumu">
+                            <GroupBox Header="Istemci Durumu">
                                 <DataGrid ItemsSource="{Binding Clients}"
                                           AutoGenerateColumns="False"
                                           IsReadOnly="True"
                                           CanUserAddRows="False"
                                           HeadersVisibility="Column">
                                     <DataGrid.Columns>
-                                        <DataGridTextColumn Header="İstemci" Binding="{Binding Name}" Width="160" />
+                                        <DataGridTextColumn Header="Istemci" Binding="{Binding Name}" Width="160" />
                                         <DataGridTextColumn Header="Durum" Binding="{Binding Header}" Width="120" />
                                         <DataGridTemplateColumn Header="HP" Width="*">
                                             <DataGridTemplateColumn.CellTemplate>
@@ -242,10 +377,173 @@
                             </GroupBox>
                         </Grid>
                     </DataTemplate>
+
+                    <DataTemplate DataType="{x:Type vm:PartyHealViewModel}">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <Grid Margin="8">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
+
+                                <GroupBox Header="Parti Heal" Margin="0,0,0,8">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="110" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="70" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="60" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="60" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="70" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                        </Grid.RowDefinitions>
+
+                                        <CheckBox Grid.Row="0" Grid.Column="0" Content="Aktif" IsChecked="{Binding IsEnabled}" Margin="0,0,8,0" />
+                                        <Button Grid.Row="0" Grid.Column="1" Content="Pencere Sec" Command="{Binding PickHwndCommand}" Margin="0,0,8,0" />
+                                        <Button Grid.Row="0" Grid.Column="2" Content="Baslat" Command="{Binding StartCommand}" Margin="0,0,8,0" />
+                                        <Button Grid.Row="0" Grid.Column="3" Content="Durdur" Command="{Binding StopCommand}" Margin="0,0,8,0" />
+                                        <TextBlock Grid.Row="0" Grid.Column="4" Text="Heal" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                        <TextBox Grid.Row="0" Grid.Column="5" Text="{Binding HealKey, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,8,0" />
+                                        <TextBlock Grid.Row="0" Grid.Column="6" Text="%" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                        <TextBox Grid.Row="0" Grid.Column="7" Text="{Binding GlobalThresholdPercent, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,8,0" />
+                                        <TextBlock Grid.Row="0" Grid.Column="8" Text="Tarama" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                        <TextBox Grid.Row="0" Grid.Column="9" Text="{Binding ScanIntervalMs, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,8,0" />
+                                        <TextBlock Grid.Row="0" Grid.Column="10" Text="{Binding TargetTitle}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+
+                                        <TextBlock Grid.Row="1" Grid.Column="4" Text="Secim" VerticalAlignment="Center" Margin="0,8,6,0" />
+                                        <TextBox Grid.Row="1" Grid.Column="5" Text="{Binding SelectionDelayMs, UpdateSourceTrigger=PropertyChanged}" Margin="0,8,8,0" />
+                                        <TextBlock Grid.Row="1" Grid.Column="6" Text="Bekleme" VerticalAlignment="Center" Margin="0,8,6,0" />
+                                        <TextBox Grid.Row="1" Grid.Column="7" Text="{Binding HealCooldownMs, UpdateSourceTrigger=PropertyChanged}" Margin="0,8,8,0" />
+                                        <TextBlock Grid.Row="1" Grid.Column="8" Grid.ColumnSpan="3" Text="{Binding LastMessage}" VerticalAlignment="Center" Margin="0,8,0,0" TextTrimming="CharacterEllipsis" />
+                                    </Grid>
+                                </GroupBox>
+
+                                <GroupBox Grid.Row="1" Header="Parti Uyeleri">
+                                    <DataGrid ItemsSource="{Binding Members}" AutoGenerateColumns="False" CanUserAddRows="False" HeadersVisibility="Column">
+                                        <DataGrid.Columns>
+                                            <DataGridCheckBoxColumn Header="Aktif" Binding="{Binding IsEnabled}" Width="44" />
+                                            <DataGridTextColumn Header="No" Binding="{Binding Index}" Width="36" IsReadOnly="True" />
+                                            <DataGridTextColumn Header="Sec" Binding="{Binding SelectKey}" Width="44" />
+                                            <DataGridTextColumn Header="X" Binding="{Binding X}" Width="42" />
+                                            <DataGridTextColumn Header="Y" Binding="{Binding Y}" Width="42" />
+                                            <DataGridTextColumn Header="G" Binding="{Binding Width}" Width="44" />
+                                            <DataGridTextColumn Header="Yuk" Binding="{Binding Height}" Width="44" />
+                                            <DataGridTextColumn Header="Renk" Binding="{Binding ReferenceColorHex}" Width="78" />
+                                            <DataGridTextColumn Header="Tol" Binding="{Binding ColorTolerance}" Width="46" />
+                                            <DataGridTextColumn Header="%" Binding="{Binding ThresholdPercent}" Width="40" />
+                                            <DataGridTextColumn Header="HP" Binding="{Binding CurrentHpPercent}" Width="44" IsReadOnly="True" />
+                                            <DataGridTextColumn Header="Son Heal" Binding="{Binding LastHealText}" Width="74" IsReadOnly="True" />
+                                            <DataGridTextColumn Header="Durum" Binding="{Binding Status}" Width="92" IsReadOnly="True" />
+                                            <DataGridTemplateColumn Header="Alan" Width="52">
+                                                <DataGridTemplateColumn.CellTemplate>
+                                                    <DataTemplate>
+                                                        <Button Content="Sec" Command="{Binding PickAreaCommand}" />
+                                                    </DataTemplate>
+                                                </DataGridTemplateColumn.CellTemplate>
+                                            </DataGridTemplateColumn>
+                                            <DataGridTemplateColumn Header="Test" Width="52">
+                                                <DataGridTemplateColumn.CellTemplate>
+                                                    <DataTemplate>
+                                                        <Button Content="Oku" Command="{Binding TestReadCommand}" />
+                                                    </DataTemplate>
+                                                </DataGridTemplateColumn.CellTemplate>
+                                            </DataGridTemplateColumn>
+                                        </DataGrid.Columns>
+                                    </DataGrid>
+                                </GroupBox>
+                            </Grid>
+                        </ScrollViewer>
+                    </DataTemplate>
+
+                    <DataTemplate DataType="{x:Type vm:PartyBuffViewModel}">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <Grid Margin="8">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
+
+                                <GroupBox Header="Parti Buff / AC" Margin="0,0,0,8">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="110" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="70" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="50" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="50" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="70" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                        </Grid.RowDefinitions>
+
+                                        <CheckBox Grid.Row="0" Grid.Column="0" Content="Aktif" IsChecked="{Binding IsEnabled}" Margin="0,0,8,0" />
+                                        <Button Grid.Row="0" Grid.Column="1" Content="Pencere Sec" Command="{Binding PickHwndCommand}" Margin="0,0,8,0" />
+                                        <Button Grid.Row="0" Grid.Column="2" Content="Baslat" Command="{Binding StartCommand}" Margin="0,0,8,0" />
+                                        <Button Grid.Row="0" Grid.Column="3" Content="Durdur" Command="{Binding StopCommand}" Margin="0,0,8,0" />
+                                        <TextBlock Grid.Row="0" Grid.Column="4" Text="Buff" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                        <TextBox Grid.Row="0" Grid.Column="5" Text="{Binding BuffKey, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,8,0" />
+                                        <TextBlock Grid.Row="0" Grid.Column="6" Text="AC" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                        <TextBox Grid.Row="0" Grid.Column="7" Text="{Binding AcKey, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,8,0" />
+                                        <TextBlock Grid.Row="0" Grid.Column="8" Text="Sure" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                        <TextBox Grid.Row="0" Grid.Column="9" Text="{Binding IntervalSeconds, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,8,0" />
+                                        <TextBlock Grid.Row="0" Grid.Column="10" Text="{Binding TargetTitle}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+
+                                        <TextBlock Grid.Row="1" Grid.Column="4" Text="Secim" VerticalAlignment="Center" Margin="0,8,6,0" />
+                                        <TextBox Grid.Row="1" Grid.Column="5" Text="{Binding SelectionDelayMs, UpdateSourceTrigger=PropertyChanged}" Margin="0,8,8,0" />
+                                        <TextBlock Grid.Row="1" Grid.Column="6" Text="Buff Ms" VerticalAlignment="Center" Margin="0,8,6,0" />
+                                        <TextBox Grid.Row="1" Grid.Column="7" Text="{Binding BuffCastDelayMs, UpdateSourceTrigger=PropertyChanged}" Margin="0,8,8,0" />
+                                        <TextBlock Grid.Row="1" Grid.Column="8" Text="AC Ms" VerticalAlignment="Center" Margin="0,8,6,0" />
+                                        <TextBox Grid.Row="1" Grid.Column="9" Text="{Binding AcCastDelayMs, UpdateSourceTrigger=PropertyChanged}" Margin="0,8,8,0" />
+                                        <StackPanel Grid.Row="1" Grid.Column="10" Orientation="Horizontal" Margin="0,8,0,0">
+                                            <ComboBox Width="120"
+                                                      ItemsSource="{Binding Modes}"
+                                                      SelectedItem="{Binding Mode}"
+                                                      Margin="0,0,8,0">
+                                                <ComboBox.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <TextBlock Text="{Binding Converter={StaticResource EnumDisplayConverter}}" />
+                                                    </DataTemplate>
+                                                </ComboBox.ItemTemplate>
+                                            </ComboBox>
+                                            <TextBlock Text="{Binding LastMessage}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                    </Grid>
+                                </GroupBox>
+
+                                <GroupBox Grid.Row="1" Header="Parti Uyeleri">
+                                    <DataGrid ItemsSource="{Binding Members}" AutoGenerateColumns="False" CanUserAddRows="False" HeadersVisibility="Column">
+                                        <DataGrid.Columns>
+                                            <DataGridCheckBoxColumn Header="Aktif" Binding="{Binding IsEnabled}" Width="44" />
+                                            <DataGridTextColumn Header="No" Binding="{Binding Index}" Width="36" IsReadOnly="True" />
+                                            <DataGridTextColumn Header="Sec" Binding="{Binding SelectKey}" Width="44" />
+                                            <DataGridTextColumn Header="Son Buff" Binding="{Binding LastBuffText}" Width="88" IsReadOnly="True" />
+                                            <DataGridTextColumn Header="Son AC" Binding="{Binding LastAcText}" Width="88" IsReadOnly="True" />
+                                            <DataGridTextColumn Header="Durum" Binding="{Binding Status}" Width="*" IsReadOnly="True" />
+                                        </DataGrid.Columns>
+                                    </DataGrid>
+                                </GroupBox>
+                            </Grid>
+                        </ScrollViewer>
+                    </DataTemplate>
                 </TabControl.Resources>
             </TabControl>
 
-            <GroupBox Grid.Row="1" Header="Kayıtlar" Margin="0,12,0,0">
+            <GroupBox Grid.Row="1" Header="Kayitlar" Margin="0,12,0,0">
                 <DataGrid ItemsSource="{Binding Log.Entries}" AutoGenerateColumns="False" IsReadOnly="True">
                     <DataGrid.Columns>
                         <DataGridTextColumn Header="Saat" Binding="{Binding Time, StringFormat={}{0:HH:mm:ss}}" Width="80" />

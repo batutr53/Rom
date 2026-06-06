@@ -13,6 +13,7 @@ namespace Rom.UI.ViewModels;
 public sealed class ClientViewModel : ObservableObject
 {
     private readonly IWindowTargetingService _targeting;
+    private readonly IInputRouter _inputRouter;
     private readonly ISelectionOverlayService _selection;
     private readonly IWindowHandlePickerService _hwndPicker;
     private readonly IWindowCaptureService _capture;
@@ -33,13 +34,16 @@ public sealed class ClientViewModel : ObservableObject
         ClientProfile profile,
         IWindowTargetingService targeting,
         IWindowCaptureService capture,
-        IInputRouter input,
+        IInputRouter inputRouter,
+        IInputSender input,
+        IInputActionQueue inputQueue,
         ISelectionOverlayService selection,
         IWindowHandlePickerService hwndPicker,
         ILogSink log)
     {
         Profile = profile;
         _targeting = targeting;
+        _inputRouter = inputRouter;
         _selection = selection;
         _hwndPicker = hwndPicker;
         _capture = capture;
@@ -47,6 +51,8 @@ public sealed class ClientViewModel : ObservableObject
 
         Hp = new BarWatcherViewModel(profile.Hp);
         Mp = new BarWatcherViewModel(profile.Mp);
+        PartyHeal = new PartyHealViewModel(profile.PartyHeal, targeting, capture, selection, new PartyHealService(targeting, capture, inputRouter, inputQueue, log), log);
+        PartyBuff = new PartyBuffViewModel(profile.PartyBuff, new PartyBuffService(targeting, inputRouter, inputQueue, log), log);
         MacroSlots = new ObservableCollection<MacroSlotViewModel>(profile.MacroSlots.Select(s => new MacroSlotViewModel(s)));
         ClickSlots = new ObservableCollection<ClickSlotViewModel>(profile.ClickSlots.Select(s => new ClickSlotViewModel(s)));
 
@@ -77,6 +83,8 @@ public sealed class ClientViewModel : ObservableObject
     public ObservableCollection<ClickSlotViewModel> ClickSlots { get; }
     public BarWatcherViewModel Hp { get; }
     public BarWatcherViewModel Mp { get; }
+    public PartyHealViewModel PartyHeal { get; }
+    public PartyBuffViewModel PartyBuff { get; }
 
     public ICommand RefreshWindowsCommand { get; }
     public ICommand BindWindowCommand { get; }
@@ -120,6 +128,7 @@ public sealed class ClientViewModel : ObservableObject
             {
                 OnPropertyChanged(nameof(StartStopText));
                 OnPropertyChanged(nameof(Header));
+                OnPropertyChanged(nameof(StatusBrush));
             }
         }
     }
@@ -166,7 +175,9 @@ public sealed class ClientViewModel : ObservableObject
         private set => SetProperty(ref _mpReadout, value);
     }
 
-    public string Header => $"{Name} {(IsRunning ? "ÇALIŞIYOR" : "BOŞTA")}";
+    public string Header => Name;
+    public bool ShowStatusDot => true;
+    public Brush StatusBrush => IsRunning ? Brushes.LimeGreen : Brushes.IndianRed;
     public string StartStopText => IsRunning ? "Durdur" : "Başlat";
     public string TargetTitle => string.IsNullOrWhiteSpace(Profile.Target.Title) ? "Hedef seçilmedi" : Profile.Target.Title;
     public string TargetHwnd => Profile.Target.HasTarget ? $"ana 0x{Profile.Target.RootHwnd:X} / görüntü 0x{Profile.Target.RenderHwnd:X}" : "-";
@@ -181,7 +192,12 @@ public sealed class ClientViewModel : ObservableObject
         }
     }
 
-    public async Task StopAsync() => await _worker.StopAsync().ConfigureAwait(false);
+    public async Task StopAsync()
+    {
+        await _worker.StopAsync().ConfigureAwait(false);
+        await PartyHeal.StopAsync().ConfigureAwait(false);
+        await PartyBuff.StopAsync().ConfigureAwait(false);
+    }
 
     private void BindSelectedWindow()
     {
@@ -212,13 +228,27 @@ public sealed class ClientViewModel : ObservableObject
     {
         if (IsRunning)
         {
-            await _worker.StopAsync().ConfigureAwait(false);
+            await StopAsync().ConfigureAwait(false);
             return;
         }
 
         Profile.IsEnabled = true;
         IsEnabled = true;
         _worker.Start(Profile, UpdateStats);
+        StartPartyModules();
+    }
+
+    private void StartPartyModules()
+    {
+        if (PartyHeal.Settings.IsEnabled)
+        {
+            PartyHeal.StartCommand.Execute(null);
+        }
+
+        if (PartyBuff.Settings.IsEnabled)
+        {
+            PartyBuff.StartCommand.Execute(null);
+        }
     }
 
     private async Task PickAreaAsync(BarWatcherViewModel bar)
@@ -432,6 +462,8 @@ public sealed class ClientViewModel : ObservableObject
         OnPropertyChanged(nameof(TargetTitle));
         OnPropertyChanged(nameof(TargetHwnd));
         OnPropertyChanged(nameof(TargetSize));
+        PartyHeal.NotifyTargetChanged();
+        PartyBuff.NotifyTargetChanged();
         (StartStopCommand as AsyncRelayCommand)?.RaiseCanExecuteChanged();
     }
 
