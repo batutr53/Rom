@@ -201,16 +201,9 @@ public sealed class ClientAutomationWorker
             var allowed = await EvaluateTargetNameAsync(target, settings, targetOcrScheduler, stats, now, cancellationToken).ConfigureAwait(false);
             if (!allowed)
             {
-                if (settings.IsTargetAcquireEnabled && targetAcquireScheduler.IsDue("AUTO_TARGET", now))
-                {
-                    await _input.SendKeyAsync(target, settings.TargetAcquireKey, InputActionPriority.Normal, cancellationToken).ConfigureAwait(false);
-                    targetAcquireScheduler.ScheduleNext("AUTO_TARGET", now, TimeSpan.FromMilliseconds(Math.Max(100, settings.TargetRefreshIntervalMs)));
-                    stats.LastInputAt = now;
-                    stats.LastMessage = string.IsNullOrWhiteSpace(stats.LastTargetName)
-                        ? $"Mob okunamadi -> {settings.TargetAcquireKey}"
-                        : $"Listede yok: {stats.LastTargetName} -> {settings.TargetAcquireKey}";
-                }
-
+                stats.LastMessage = string.IsNullOrWhiteSpace(stats.LastTargetName)
+                    ? "Mob okunamadi: oto atak bekliyor"
+                    : $"Listede yok: {stats.LastTargetName}";
                 return;
             }
         }
@@ -342,55 +335,7 @@ public sealed class ClientAutomationWorker
         return allowedNames
             .Select(NormalizeName)
             .Where(name => name.Length > 0)
-            .Any(name => IsLikelyMatch(read, name));
-    }
-
-    private static bool IsLikelyMatch(string read, string expected)
-    {
-        if (read.Contains(expected, StringComparison.OrdinalIgnoreCase) || expected.Contains(read, StringComparison.OrdinalIgnoreCase))
-        {
-            return true;
-        }
-
-        var distance = ComputeLevenshteinDistance(read, expected);
-        var allowedDistance = Math.Max(1, Math.Min(3, expected.Length / 4));
-        return distance <= allowedDistance;
-    }
-
-    private static int ComputeLevenshteinDistance(string source, string target)
-    {
-        if (source.Length == 0)
-        {
-            return target.Length;
-        }
-
-        if (target.Length == 0)
-        {
-            return source.Length;
-        }
-
-        var costs = new int[target.Length + 1];
-        for (var j = 0; j <= target.Length; j++)
-        {
-            costs[j] = j;
-        }
-
-        for (var i = 1; i <= source.Length; i++)
-        {
-            var previousDiagonal = costs[0];
-            costs[0] = i;
-            for (var j = 1; j <= target.Length; j++)
-            {
-                var previous = costs[j];
-                var substitutionCost = source[i - 1] == target[j - 1] ? 0 : 1;
-                costs[j] = Math.Min(
-                    Math.Min(costs[j] + 1, costs[j - 1] + 1),
-                    previousDiagonal + substitutionCost);
-                previousDiagonal = previous;
-            }
-        }
-
-        return costs[target.Length];
+            .Any(name => read.Equals(name, StringComparison.Ordinal));
     }
 
     private static string NormalizeName(string value)
@@ -399,6 +344,12 @@ public sealed class ClientAutomationWorker
         {
             return string.Empty;
         }
+
+        value = System.Text.RegularExpressions.Regex.Replace(
+            value,
+            @"^\s*[\[\(]?\s*(?:lv|lvl|level|lev|l)\s*[\.\-:]?\s*\d{1,3}\s*[\]\)]?\s*",
+            string.Empty,
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase);
 
         var chars = value
             .Where(char.IsLetterOrDigit)
