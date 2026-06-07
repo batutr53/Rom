@@ -1,10 +1,10 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
-using Rom.Core.Models;
-using Rom.Core.Services;
-using Rom.Input.Native;
+using BabeMacro.Core.Models;
+using BabeMacro.Core.Services;
+using BabeMacro.Input.Native;
 
-namespace Rom.Input;
+namespace BabeMacro.Input;
 
 public sealed class WindowTargetingService : IWindowTargetingService
 {
@@ -46,7 +46,7 @@ public sealed class WindowTargetingService : IWindowTargetingService
         var renderHwnd = FindBestRenderChild(rootHwnd);
         if (!TryGetClientSize(renderHwnd, out var size) || size.IsEmpty)
         {
-            throw new InvalidOperationException("Hedef görüntü alanının kullanılabilir istemci boyutu yok.");
+            throw new InvalidOperationException("Hedef goruntu alaninin kullanilabilir client boyutu yok.");
         }
 
         var title = GetWindowTitle(rootHwnd);

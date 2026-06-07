@@ -1,10 +1,10 @@
 using System.Collections.ObjectModel;
 using System.Windows;
 using System.Windows.Input;
-using Rom.Core.Models;
-using Rom.Core.Services;
+using BabeMacro.Core.Models;
+using BabeMacro.Core.Services;
 
-namespace Rom.UI.ViewModels;
+namespace BabeMacro.UI.ViewModels;
 
 public sealed class PartyBuffViewModel : ObservableObject
 {

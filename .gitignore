@@ -5,3 +5,11 @@ obj/
 *.suo
 *.log
 TestResults/
+license-session-signing-key.pem
+integrity-manifest.json
+*.pfx
+*.snk
+node_modules/
+.next/
+dist/
+*.tsbuildinfo

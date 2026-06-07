@@ -1,6 +1,6 @@
 using System.Windows.Input;
 
-namespace Rom.UI.ViewModels;
+namespace BabeMacro.UI.ViewModels;
 
 public sealed class RelayCommand : ICommand
 {

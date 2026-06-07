@@ -5,9 +5,9 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Effects;
-using Rom.Core.Models;
+using BabeMacro.Core.Models;
 
-namespace Rom.UI.Views;
+namespace BabeMacro.UI.Views;
 
 public partial class SelectedAreasOverlayWindow : Window
 {
@@ -123,7 +123,7 @@ public partial class SelectedAreasOverlayWindow : Window
                 Child = new TextBlock
                 {
                     Text = area.Item.Label,
-                    Foreground = Brushes.White,
+                    Foreground = new SolidColorBrush(Color.FromRgb(0xF3, 0xEE, 0xF8)),
                     FontSize = 12,
                     TextTrimming = TextTrimming.CharacterEllipsis,
                     MaxWidth = 180

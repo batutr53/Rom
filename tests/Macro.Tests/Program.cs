@@ -1,5 +1,5 @@
-using Rom.Core.Testing;
-using Rom.Macro.Tests;
+using BabeMacro.Core.Testing;
+using BabeMacro.Macro.Tests;
 
 var checks = new (string Name, Func<bool> Check)[]
 {

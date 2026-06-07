@@ -1,8 +1,8 @@
-using Rom.Core.Models;
-using Rom.Core.Services;
-using Rom.UI.Views;
+using BabeMacro.Core.Models;
+using BabeMacro.Core.Services;
+using BabeMacro.UI.Views;
 
-namespace Rom.UI.Services;
+namespace BabeMacro.UI.Services;
 
 public sealed class WindowHandlePickerService : IWindowHandlePickerService
 {

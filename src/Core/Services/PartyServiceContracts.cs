@@ -1,6 +1,6 @@
-using Rom.Core.Models;
+using BabeMacro.Core.Models;
 
-namespace Rom.Core.Services;
+namespace BabeMacro.Core.Services;
 
 public interface IInputSender
 {

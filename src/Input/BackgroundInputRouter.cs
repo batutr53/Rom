@@ -1,9 +1,9 @@
 using System.Runtime.InteropServices;
-using Rom.Core.Models;
-using Rom.Core.Services;
-using Rom.Input.Native;
+using BabeMacro.Core.Models;
+using BabeMacro.Core.Services;
+using BabeMacro.Input.Native;
 
-namespace Rom.Input;
+namespace BabeMacro.Input;
 
 public sealed class BackgroundInputRouter : IInputRouter
 {

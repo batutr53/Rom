@@ -1,8 +1,10 @@
-using Rom.Core.Models;
-using Rom.Core.Services;
-using Rom.Core.Automation;
+using BabeMacro.Core.Models;
+using BabeMacro.Core.Services;
+using BabeMacro.Core.Automation;
+using MacroApp.Licensing.Client.LicenseGate;
+using System.Runtime.InteropServices;
 
-namespace Rom.UI.Services;
+namespace BabeMacro.UI.Services;
 
 public sealed class ClientAutomationWorker
 {
@@ -11,22 +13,26 @@ public sealed class ClientAutomationWorker
     private readonly ITextOcrService _ocr;
     private readonly IInputSender _input;
     private readonly ILogSink _log;
+    private readonly ILicenseGate _licenseGate;
     private CancellationTokenSource? _cts;
     private Task? _loop;
     private readonly IntentResolver _intentResolver = new();
+    private DateTimeOffset _nextLicenseCheckUtc = DateTimeOffset.MinValue;
 
     public ClientAutomationWorker(
         IWindowTargetingService targeting,
         IWindowCaptureService capture,
         ITextOcrService ocr,
         IInputSender input,
-        ILogSink log)
+        ILogSink log,
+        ILicenseGate licenseGate)
     {
         _targeting = targeting;
         _capture = capture;
         _ocr = ocr;
         _input = input;
         _log = log;
+        _licenseGate = licenseGate;
     }
 
     public bool IsRunning => _loop is { IsCompleted: false };
@@ -76,16 +82,22 @@ public sealed class ClientAutomationWorker
         var targetAcquireScheduler = new MacroScheduler();
         var targetOcrScheduler = new MacroScheduler();
         var attackScheduler = new MacroScheduler();
+        var captchaScheduler = new MacroScheduler();
 
         var stats = profile.Stats;
         stats.IsRunning = true;
+        stats.CaptchaDetected = false;
+        stats.LastCaptchaText = string.Empty;
+        stats.CaptchaDetectedAt = null;
         stats.LastMessage = "Çalışıyor";
         onStats(stats);
 
         try
         {
+            await EnsureLicensedAsync("Macro.Start", forceServerAwareCheck: true, cancellationToken).ConfigureAwait(false);
             while (!cancellationToken.IsCancellationRequested)
             {
+                await EnsureLicensedAsync("Macro.Start", forceServerAwareCheck: false, cancellationToken).ConfigureAwait(false);
                 if (!_targeting.TryGetTargetFromSnapshot(profile.Target, out var target))
                 {
                     stats.LastMessage = "Hedef pencere bulunamadı";
@@ -95,6 +107,12 @@ public sealed class ClientAutomationWorker
                 }
 
                 var now = DateTimeOffset.UtcNow;
+                if (await RunCaptchaGuardAsync(profile, target, stats, captchaScheduler, now, cancellationToken).ConfigureAwait(false))
+                {
+                    onStats(stats);
+                    throw new CaptchaGuardStopException();
+                }
+
                 var highPriorityAction = await RunBarsAsync(profile, target, stats, selfSustain, now, cancellationToken).ConfigureAwait(false);
                 if (!highPriorityAction)
                 {
@@ -111,6 +129,9 @@ public sealed class ClientAutomationWorker
         {
             throw;
         }
+        catch (CaptchaGuardStopException)
+        {
+        }
         catch (Exception ex)
         {
             stats.LastMessage = ex.Message;
@@ -120,9 +141,69 @@ public sealed class ClientAutomationWorker
         finally
         {
             stats.IsRunning = false;
-            stats.LastMessage = "Durduruldu";
+            if (!stats.CaptchaDetected)
+            {
+                stats.LastMessage = "Durduruldu";
+            }
+
             onStats(stats);
         }
+    }
+
+    private async Task EnsureLicensedAsync(string featureName, bool forceServerAwareCheck, CancellationToken cancellationToken)
+    {
+        var now = DateTimeOffset.UtcNow;
+        if (!forceServerAwareCheck && _licenseGate.HasValidSession() && now < _nextLicenseCheckUtc)
+        {
+            return;
+        }
+
+        var result = await _licenseGate.EnsureCanRunAsync(featureName, cancellationToken).ConfigureAwait(false);
+        if (!result.Allowed)
+        {
+            throw new OperationCanceledException($"Lisans doğrulanamadı: {result.Reason}", cancellationToken);
+        }
+
+        _nextLicenseCheckUtc = now.AddSeconds(15);
+    }
+
+    private async Task<bool> RunCaptchaGuardAsync(
+        ClientProfile profile,
+        WindowTarget target,
+        ClientRuntimeStats stats,
+        MacroScheduler scheduler,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        var settings = profile.CaptchaGuard;
+        if (!settings.IsEnabled || !scheduler.IsDue("CAPTCHA_GUARD", now))
+        {
+            return false;
+        }
+
+        scheduler.ScheduleNext("CAPTCHA_GUARD", now, TimeSpan.FromMilliseconds(Math.Clamp(settings.ScanIntervalMs, 500, 10000)));
+        using var frame = _capture.Capture(target);
+        var detection = await CaptchaGuardDetector.DetectAsync(_ocr, frame, settings, cancellationToken).ConfigureAwait(false);
+        if (detection.IsOcrUnavailable)
+        {
+            stats.LastMessage = "Mekanik Guard: OCR hazir degil";
+            return false;
+        }
+
+        if (!detection.IsDetected)
+        {
+            return false;
+        }
+
+        stats.CaptchaDetected = true;
+        stats.CaptchaDetectedAt = DateTimeOffset.UtcNow;
+        stats.LastCaptchaText = detection.IsMathLike
+            ? "Matematikli mekanik sinyali"
+            : "Mekanik sinyali";
+        stats.LastMessage = "Mekanik algilandi. Makro durdu; manuel cozum gerekiyor.";
+        _log.Warn(profile.Name, stats.LastMessage);
+        BringTargetToFront(target);
+        return true;
     }
 
     private async Task<bool> RunBarsAsync(
@@ -170,6 +251,7 @@ public sealed class ClientAutomationWorker
         intent = _intentResolver.Resolve([intent], now, hasCastLock: false);
         if (intent.Type != ActionIntentType.None)
         {
+            await EnsureLicensedAsync("AutoHpMp", forceServerAwareCheck: false, cancellationToken).ConfigureAwait(false);
             await _input.SendKeyAsync(target, intent.Key, InputActionPriority.High, cancellationToken).ConfigureAwait(false);
             selfSustain.MarkExecuted(intent, now);
             _intentResolver.MarkExecuted(intent, now);
@@ -196,6 +278,8 @@ public sealed class ClientAutomationWorker
             return;
         }
 
+        await EnsureLicensedAsync("AutoAttack", forceServerAwareCheck: false, cancellationToken).ConfigureAwait(false);
+
         if (settings.IsOcrEnabled)
         {
             var allowed = await EvaluateTargetNameAsync(target, settings, targetOcrScheduler, stats, now, cancellationToken).ConfigureAwait(false);
@@ -210,6 +294,7 @@ public sealed class ClientAutomationWorker
 
         if (settings.IsTargetAcquireEnabled && targetAcquireScheduler.IsDue("AUTO_TARGET", now))
         {
+            await EnsureLicensedAsync("AutoAttack", forceServerAwareCheck: false, cancellationToken).ConfigureAwait(false);
             await _input.SendKeyAsync(target, settings.TargetAcquireKey, InputActionPriority.Normal, cancellationToken).ConfigureAwait(false);
             targetAcquireScheduler.ScheduleNext("AUTO_TARGET", now, TimeSpan.FromMilliseconds(Math.Max(100, settings.TargetRefreshIntervalMs)));
             stats.LastInputAt = now;
@@ -231,6 +316,7 @@ public sealed class ClientAutomationWorker
 
             foreach (var skill in selectedSkills)
             {
+                await EnsureLicensedAsync("AutoAttack", forceServerAwareCheck: false, cancellationToken).ConfigureAwait(false);
                 await _input.SendKeyAsync(target, skill.Key, InputActionPriority.Low, cancellationToken).ConfigureAwait(false);
                 skill.LastExecutedAt = DateTimeOffset.UtcNow;
                 skill.NextDueAt = attackScheduler.ScheduleNext(GetSkillScheduleId(skill), now, ResolveAttackInterval(skill.CooldownMs, skill.RandomJitterMs));
@@ -253,6 +339,7 @@ public sealed class ClientAutomationWorker
 
         if (!string.IsNullOrWhiteSpace(settings.BasicAttackKey) && attackScheduler.IsDue("AUTO_BASIC_ATTACK", now))
         {
+            await EnsureLicensedAsync("AutoAttack", forceServerAwareCheck: false, cancellationToken).ConfigureAwait(false);
             await _input.SendKeyAsync(target, settings.BasicAttackKey, InputActionPriority.Low, cancellationToken).ConfigureAwait(false);
             settings.BasicAttackNextDueAt = attackScheduler.ScheduleNext("AUTO_BASIC_ATTACK", now, ResolveAttackInterval(settings.AttackTickMs, settings.BasicAttackRandomJitterMs));
             stats.LastInputAt = DateTimeOffset.UtcNow;
@@ -436,6 +523,7 @@ public sealed class ClientAutomationWorker
                 continue;
             }
 
+            await EnsureLicensedAsync("Macro.Start", forceServerAwareCheck: false, cancellationToken).ConfigureAwait(false);
             await _input.SendKeyAsync(target, slot.Key, InputActionPriority.Normal, cancellationToken).ConfigureAwait(false);
             scheduler.ScheduleNext(slotId, now, TimeSpan.FromMilliseconds(Math.Max(50, slot.IntervalSeconds * 1000)));
         }
@@ -456,10 +544,25 @@ public sealed class ClientAutomationWorker
                 continue;
             }
 
+            await EnsureLicensedAsync("Macro.Start", forceServerAwareCheck: false, cancellationToken).ConfigureAwait(false);
             await _input.ClickAsync(target, slot.Point, InputActionPriority.Normal, cancellationToken).ConfigureAwait(false);
             scheduler.ScheduleNext(slotId, now, TimeSpan.FromMilliseconds(Math.Max(50, slot.PeriodMs)));
         }
     }
 
+    private static void BringTargetToFront(WindowTarget target)
+    {
+        var hwnd = target.RootHwnd != nint.Zero ? target.RootHwnd : target.RenderHwnd;
+        if (hwnd != nint.Zero)
+        {
+            SetForegroundWindow(hwnd);
+        }
+    }
+
+    [DllImport("user32.dll")]
+    private static extern bool SetForegroundWindow(nint hWnd);
+
     private readonly record struct BarSample(double Percent, bool ShouldTrigger, bool IsRecovered);
+
+    private sealed class CaptchaGuardStopException : Exception;
 }

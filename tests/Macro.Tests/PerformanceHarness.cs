@@ -1,10 +1,11 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
-using Rom.Core.Models;
-using Rom.Core.Services;
-using Rom.UI.Services;
+using MacroApp.Licensing.Client.LicenseGate;
+using BabeMacro.Core.Models;
+using BabeMacro.Core.Services;
+using BabeMacro.UI.Services;
 
-namespace Rom.Macro.Tests;
+namespace BabeMacro.Macro.Tests;
 
 internal static class PerformanceHarness
 {
@@ -25,6 +26,7 @@ internal static class PerformanceHarness
         var capture = new PerfCaptureService(fullLoad);
         var ocr = new PerfOcrService(fullLoad);
         var input = new PerfInputSender();
+        var licenseGate = new PerfLicenseGate();
         var statsBag = new ConcurrentDictionary<string, ClientRuntimeStats>();
         var process = Process.GetCurrentProcess();
         var cpuStart = process.TotalProcessorTime;
@@ -36,7 +38,7 @@ internal static class PerformanceHarness
             .Select(index => new
             {
                 Profile = CreateProfile(index, fullLoad),
-                Worker = new ClientAutomationWorker(targeting, capture, ocr, input, log)
+                Worker = new ClientAutomationWorker(targeting, capture, ocr, input, log, licenseGate)
             })
             .ToList();
 
@@ -65,7 +67,7 @@ internal static class PerformanceHarness
     private static ClientProfile CreateProfile(int index, bool fullLoad)
     {
         var profile = ClientProfile.CreateDefault(index);
-        profile.Name = $"Istemci {index}";
+        profile.Name = $"Client {index}";
         profile.IsEnabled = true;
         profile.Hp.IsEnabled = fullLoad;
         profile.Hp.Area = new ClientRect(10, 10, 180, 12);
@@ -285,5 +287,29 @@ internal static class PerformanceHarness
         public void Info(string source, string message) { }
         public void Warn(string source, string message) { }
         public void Error(string source, string message, Exception exception) { }
+    }
+
+    private sealed class PerfLicenseGate : ILicenseGate
+    {
+        public event EventHandler<LicenseGateInvalidatedEventArgs>? LicenseInvalidated
+        {
+            add { }
+            remove { }
+        }
+
+        public Task<LicenseGateResult> EnsureCanRunAsync(string featureName, CancellationToken cancellationToken)
+        {
+            return Task.FromResult(new LicenseGateResult(
+                true,
+                "OK",
+                MacroLicense.Contracts.SharedEnums.LicensePlan.Paid30Days,
+                DateTimeOffset.UtcNow.AddDays(30),
+                null,
+                true,
+                DateTimeOffset.UtcNow.AddDays(30),
+                ["Macro.Start", "AutoHpMp", "AutoAttack", "PartyHeal", "PartyBuff"]));
+        }
+
+        public bool HasValidSession() => true;
     }
 }

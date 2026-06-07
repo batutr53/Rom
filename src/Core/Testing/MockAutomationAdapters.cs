@@ -1,7 +1,7 @@
-using Rom.Core.Models;
-using Rom.Core.Services;
+using BabeMacro.Core.Models;
+using BabeMacro.Core.Services;
 
-namespace Rom.Core.Testing;
+namespace BabeMacro.Core.Testing;
 
 public sealed class MockResourceReader : IResourceReader
 {
@@ -49,8 +49,8 @@ public static class MacroPolicyChecks
 {
     public static bool HpIntentIsCreatedBelowThreshold()
     {
-        var cooldowns = new Rom.Core.Automation.CooldownManager();
-        var policy = new Rom.Core.Automation.SelfSustainPolicy(cooldowns);
+        var cooldowns = new BabeMacro.Core.Automation.CooldownManager();
+        var policy = new BabeMacro.Core.Automation.SelfSustainPolicy(cooldowns);
         var hp = BarWatcherSettings.CreateHpDefault();
         hp.IsEnabled = true;
         hp.ThresholdPercent = 60;
@@ -60,8 +60,8 @@ public static class MacroPolicyChecks
 
     public static bool MpIntentIsCreatedBelowThreshold()
     {
-        var cooldowns = new Rom.Core.Automation.CooldownManager();
-        var policy = new Rom.Core.Automation.SelfSustainPolicy(cooldowns);
+        var cooldowns = new BabeMacro.Core.Automation.CooldownManager();
+        var policy = new BabeMacro.Core.Automation.SelfSustainPolicy(cooldowns);
         var mp = BarWatcherSettings.CreateMpDefault();
         mp.IsEnabled = true;
         mp.ThresholdPercent = 45;
@@ -71,7 +71,7 @@ public static class MacroPolicyChecks
 
     public static bool HighestPriorityIntentWins()
     {
-        var resolver = new Rom.Core.Automation.IntentResolver();
+        var resolver = new BabeMacro.Core.Automation.IntentResolver();
         var now = DateTimeOffset.UtcNow;
         var selected = resolver.Resolve(
             [

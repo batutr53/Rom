@@ -1,9 +1,9 @@
 using System.Runtime.InteropServices;
-using Rom.Capture.Native;
-using Rom.Core.Models;
-using Rom.Core.Services;
+using BabeMacro.Capture.Native;
+using BabeMacro.Core.Models;
+using BabeMacro.Core.Services;
 
-namespace Rom.Capture;
+namespace BabeMacro.Capture;
 
 public sealed class WindowCaptureService : IWindowCaptureService
 {
@@ -19,7 +19,7 @@ public sealed class WindowCaptureService : IWindowCaptureService
     {
         if (target.ClientSize.IsEmpty)
         {
-            throw new InvalidOperationException("Hedef istemci boyutu bos.");
+            throw new InvalidOperationException("Hedef client boyutu bos.");
         }
 
         foreach (var mode in EnumerateModes(target.RootHwnd))

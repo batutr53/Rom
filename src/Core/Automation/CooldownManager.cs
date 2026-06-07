@@ -1,6 +1,6 @@
-using Rom.Core.Services;
+using BabeMacro.Core.Services;
 
-namespace Rom.Core.Automation;
+namespace BabeMacro.Core.Automation;
 
 public sealed class CooldownManager : ICooldownManager
 {

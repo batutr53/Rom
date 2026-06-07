@@ -1,12 +1,13 @@
 using System.Windows;
-using Rom.Capture;
-using Rom.Config.Profiles;
-using Rom.Core.Services;
-using Rom.Input;
-using Rom.UI.Services;
-using Rom.UI.ViewModels;
+using BabeMacro.Capture;
+using BabeMacro.Config.Profiles;
+using BabeMacro.Core.Services;
+using BabeMacro.Input;
+using BabeMacro.UI.Services;
+using BabeMacro.UI.ViewModels;
+using BabeMacro.UI.Views;
 
-namespace Rom.UI;
+namespace BabeMacro.UI;
 
 public partial class App : Application
 {
@@ -24,12 +25,45 @@ public partial class App : Application
         ITextOcrService ocr = new TesseractOcrService(log);
         ISelectionOverlayService selection = new SelectionOverlayService();
         IWindowHandlePickerService hwndPicker = new WindowHandlePickerService(targeting, log);
+        var licensing = LicensingCompositionRoot.Create();
+        var profileTask = profiles.LoadAsync("Default", CancellationToken.None);
 
-        var profile = await profiles.LoadAsync("Default", CancellationToken.None).ConfigureAwait(true);
-        var viewModel = new MainViewModel(profile, profiles, targeting, capture, ocr, input, inputSender, queue, selection, hwndPicker, log);
+        if (!await EnsureLicensedAsync(licensing).ConfigureAwait(true))
+        {
+            Shutdown();
+            return;
+        }
+
+        await licensing.SessionManager.StartHeartbeatLoopAsync(CancellationToken.None).ConfigureAwait(true);
+
+        var profile = await profileTask.ConfigureAwait(true);
+        var viewModel = new MainViewModel(profile, profiles, targeting, capture, ocr, input, inputSender, queue, selection, hwndPicker, log, licensing);
 
         var window = new MainWindow { DataContext = viewModel };
         MainWindow = window;
         window.Show();
+    }
+
+    private static async Task<bool> EnsureLicensedAsync(LicensingRuntime licensing)
+    {
+        var session = await licensing.SessionManager.LoadEncryptedSessionAsync(CancellationToken.None).ConfigureAwait(true);
+        if (session is not null)
+        {
+            try
+            {
+                await licensing.Workflow.ValidateExistingSessionAsync(CancellationToken.None).ConfigureAwait(true);
+                return true;
+            }
+            catch
+            {
+                if (session.IsWithinOfflineGrace(DateTimeOffset.UtcNow))
+                {
+                    return true;
+                }
+            }
+        }
+
+        var dialog = new LicenseActivationWindow(licensing.Workflow);
+        return dialog.ShowDialog() == true;
     }
 }

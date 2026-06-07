@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: macro-license-postgres
+    environment:
+      POSTGRES_DB: macro_license
+      POSTGRES_USER: macro
+      POSTGRES_PASSWORD: macro_password
+    ports:
+      - "5432:5432"
+    volumes:
+      - macro_license_pg:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7
+    container_name: macro-license-redis
+    ports:
+      - "6379:6379"
+
+volumes:
+  macro_license_pg:

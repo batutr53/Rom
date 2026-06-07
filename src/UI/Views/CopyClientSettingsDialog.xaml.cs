@@ -1,14 +1,16 @@
 using System.Collections.ObjectModel;
 using System.Windows;
-using Rom.UI.ViewModels;
+using BabeMacro.UI.Services;
+using BabeMacro.UI.ViewModels;
 
-namespace Rom.UI.Views;
+namespace BabeMacro.UI.Views;
 
 public partial class CopyClientSettingsDialog : Window
 {
     public CopyClientSettingsDialog(ClientViewModel source, IEnumerable<ClientViewModel> clients)
     {
         InitializeComponent();
+        WindowThemeService.Apply(this);
         Items = new ObservableCollection<CopyClientSelectionItemViewModel>(
             clients
                 .OrderBy(client => client.Profile.Index)

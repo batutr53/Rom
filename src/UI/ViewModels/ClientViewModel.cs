@@ -4,12 +4,13 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
-using Rom.Core.Models;
-using Rom.Core.Services;
-using Rom.UI.Services;
-using Rom.UI.Views;
+using MacroApp.Licensing.Client.LicenseGate;
+using BabeMacro.Core.Models;
+using BabeMacro.Core.Services;
+using BabeMacro.UI.Services;
+using BabeMacro.UI.Views;
 
-namespace Rom.UI.ViewModels;
+namespace BabeMacro.UI.ViewModels;
 
 public sealed class ClientViewModel : ObservableObject
 {
@@ -20,6 +21,7 @@ public sealed class ClientViewModel : ObservableObject
     private readonly IWindowCaptureService _capture;
     private readonly ITextOcrService _ocr;
     private readonly ILogSink _log;
+    private readonly ILicenseGate _licenseGate;
     private readonly DispatcherTimer _previewTimer;
     private readonly ClientAutomationWorker _worker;
     private WindowCandidate? _selectedWindow;
@@ -47,7 +49,8 @@ public sealed class ClientViewModel : ObservableObject
         IInputActionQueue inputQueue,
         ISelectionOverlayService selection,
         IWindowHandlePickerService hwndPicker,
-        ILogSink log)
+        ILogSink log,
+        ILicenseGate licenseGate)
     {
         Profile = profile;
         _targeting = targeting;
@@ -57,13 +60,15 @@ public sealed class ClientViewModel : ObservableObject
         _capture = capture;
         _ocr = ocr;
         _log = log;
-        _worker = new ClientAutomationWorker(targeting, capture, ocr, input, log);
+        _licenseGate = licenseGate;
+        _worker = new ClientAutomationWorker(targeting, capture, ocr, input, log, licenseGate);
 
         Hp = new BarWatcherViewModel(profile.Hp);
         Mp = new BarWatcherViewModel(profile.Mp);
         AutoAttack = new AutoAttackViewModel(profile.AutoAttack);
-        PartyHeal = new PartyHealViewModel(profile.PartyHeal, targeting, capture, selection, new PartyHealService(targeting, capture, inputRouter, inputQueue, log), log);
-        PartyBuff = new PartyBuffViewModel(profile.PartyBuff, new PartyBuffService(targeting, inputRouter, inputQueue, log), log);
+        PartyHeal = new PartyHealViewModel(profile.PartyHeal, targeting, capture, selection, new PartyHealService(targeting, capture, inputRouter, inputQueue, log, licenseGate), log);
+        PartyBuff = new PartyBuffViewModel(profile.PartyBuff, new PartyBuffService(targeting, inputRouter, inputQueue, log, licenseGate), log);
+        CaptchaGuard = new CaptchaGuardViewModel(profile.CaptchaGuard);
         MacroSlots = new ObservableCollection<MacroSlotViewModel>(profile.MacroSlots.Select(s => new MacroSlotViewModel(s)));
         ClickSlots = new ObservableCollection<ClickSlotViewModel>(profile.ClickSlots.Select(s => new ClickSlotViewModel(s)));
 
@@ -81,6 +86,10 @@ public sealed class ClientViewModel : ObservableObject
         HideSelectedAreasCommand = new RelayCommand(HideSelectedAreas, () => _selectedAreasWindow is not null);
         PickClickPointCommand = new AsyncRelayCommand(PickClickPointAsync, p => p is ClickSlotViewModel);
         AddMacroSlotCommand = new RelayCommand(AddMacroSlot);
+        PickCaptchaAreaCommand = new AsyncRelayCommand(PickCaptchaAreaAsync);
+        ClearCaptchaAreaCommand = new RelayCommand(() => CaptchaGuard.ClearArea());
+        TestCaptchaGuardCommand = new AsyncRelayCommand(TestCaptchaGuardAsync);
+        ContinueAfterGuardCommand = new AsyncRelayCommand(ContinueAfterGuardAsync, () => !IsRunning && Profile.Target.HasTarget && Profile.Stats.CaptchaDetected);
 
         LastHpPercent = profile.Stats.LastHpPercent;
         LastMpPercent = profile.Stats.LastMpPercent;
@@ -102,6 +111,7 @@ public sealed class ClientViewModel : ObservableObject
     public AutoAttackViewModel AutoAttack { get; }
     public PartyHealViewModel PartyHeal { get; }
     public PartyBuffViewModel PartyBuff { get; }
+    public CaptchaGuardViewModel CaptchaGuard { get; }
 
     public ICommand RefreshWindowsCommand { get; }
     public ICommand BindWindowCommand { get; }
@@ -117,6 +127,10 @@ public sealed class ClientViewModel : ObservableObject
     public ICommand HideSelectedAreasCommand { get; }
     public ICommand PickClickPointCommand { get; }
     public ICommand AddMacroSlotCommand { get; }
+    public ICommand PickCaptchaAreaCommand { get; }
+    public ICommand ClearCaptchaAreaCommand { get; }
+    public ICommand TestCaptchaGuardCommand { get; }
+    public ICommand ContinueAfterGuardCommand { get; }
 
     public string Name
     {
@@ -176,6 +190,7 @@ public sealed class ClientViewModel : ObservableObject
                 OnPropertyChanged(nameof(StartStopText));
                 OnPropertyChanged(nameof(Header));
                 OnPropertyChanged(nameof(StatusBrush));
+                (ContinueAfterGuardCommand as AsyncRelayCommand)?.RaiseCanExecuteChanged();
             }
         }
     }
@@ -259,16 +274,26 @@ public sealed class ClientViewModel : ObservableObject
         await PartyBuff.StopAsync().ConfigureAwait(true);
     }
 
-    public Task StartAsync()
+    public async Task StartAsync()
     {
         if (IsRunning || !IsEnabled || !Profile.Target.HasTarget)
         {
-            return Task.CompletedTask;
+            return;
+        }
+
+        Profile.Stats.CaptchaDetected = false;
+        Profile.Stats.LastCaptchaText = string.Empty;
+        Profile.Stats.CaptchaDetectedAt = null;
+        var gate = await _licenseGate.EnsureCanRunAsync("Macro.Start", CancellationToken.None).ConfigureAwait(true);
+        if (!gate.Allowed)
+        {
+            LastMessage = $"Lisans yok: {gate.Reason}";
+            _log.Error(Name, LastMessage, new InvalidOperationException(gate.Reason));
+            return;
         }
 
         _worker.Start(Profile, UpdateStats);
         StartPartyModules();
-        return Task.CompletedTask;
     }
 
     private void BindSelectedWindow()
@@ -423,6 +448,56 @@ public sealed class ClientViewModel : ObservableObject
         }
     }
 
+    private async Task PickCaptchaAreaAsync()
+    {
+        if (!TryResolveTarget(out var target))
+        {
+            return;
+        }
+
+        var rect = await _selection.PickRectangleAsync(target, CaptchaGuard.Model.Area).ConfigureAwait(true);
+        if (rect is { IsEmpty: false } selected)
+        {
+            CaptchaGuard.SetArea(selected);
+            await TestCaptchaGuardAsync().ConfigureAwait(true);
+        }
+    }
+
+    private async Task TestCaptchaGuardAsync()
+    {
+        if (!TryResolveTarget(out var target))
+        {
+            return;
+        }
+
+        if (!_ocr.IsAvailable)
+        {
+            CaptchaGuard.SetResult("OCR hazir degil");
+            return;
+        }
+
+        try
+        {
+            using var frame = _capture.Capture(target);
+            var detection = await CaptchaGuardDetector.DetectAsync(_ocr, frame, CaptchaGuard.Model, CancellationToken.None).ConfigureAwait(true);
+            if (detection.IsDetected)
+            {
+                CaptchaGuard.SetResult(detection.IsMathLike
+                    ? $"Mekanik sinyali bulundu: {detection.MatchedSignal} (matematikli)"
+                    : $"Mekanik sinyali bulundu: {detection.MatchedSignal}");
+                return;
+            }
+
+            CaptchaGuard.SetResult(string.IsNullOrWhiteSpace(detection.Text)
+                ? "Metin okunamadi"
+                : "Okundu, mekanik sinyali yok");
+        }
+        catch (Exception ex)
+        {
+            CaptchaGuard.SetResult($"Test hatasi: {ex.Message}");
+        }
+    }
+
     private async Task PickClickPointAsync(object? parameter)
     {
         if (parameter is not ClickSlotViewModel slot || !TryResolveTarget(out var target))
@@ -446,7 +521,7 @@ public sealed class ClientViewModel : ObservableObject
             return true;
         }
 
-        MessageBox.Show("Önce geçerli bir emülatör penceresi seç.", "ROM", MessageBoxButton.OK, MessageBoxImage.Information);
+        MessageBox.Show("Önce geçerli bir emülatör penceresi seç.", "BabeMacro", MessageBoxButton.OK, MessageBoxImage.Information);
         return false;
     }
 
@@ -466,7 +541,7 @@ public sealed class ClientViewModel : ObservableObject
         var areas = BuildSelectedAreaItems().ToList();
         if (areas.Count == 0)
         {
-            MessageBox.Show("Gosterilecek secili alan yok.", "ROM", MessageBoxButton.OK, MessageBoxImage.Information);
+            MessageBox.Show("Gosterilecek secili alan yok.", "BabeMacro", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
 
@@ -510,6 +585,11 @@ public sealed class ClientViewModel : ObservableObject
             yield return new SelectedAreaOverlayItem("target-ocr", "Mob Kisit", AutoAttack.Model.TargetNameArea);
         }
 
+        if (!CaptchaGuard.Model.Area.IsEmpty)
+        {
+            yield return new SelectedAreaOverlayItem("captcha-guard", "Mekanik", CaptchaGuard.Model.Area);
+        }
+
         foreach (var member in PartyHeal.Members.Where(member => !member.Model.Area.IsEmpty))
         {
             yield return new SelectedAreaOverlayItem($"party-heal:{member.Index}", $"Parti Heal {member.Index}", member.Model.Area);
@@ -534,6 +614,9 @@ public sealed class ClientViewModel : ObservableObject
                     break;
                 case "target-ocr":
                     AutoAttack.SetTargetNameArea(result.Area);
+                    break;
+                case "captcha-guard":
+                    CaptchaGuard.SetArea(result.Area);
                     break;
                 default:
                     SavePartyHealArea(result, frame);
@@ -607,8 +690,32 @@ public sealed class ClientViewModel : ObservableObject
             TargetOcrReadout = stats.LastTargetName;
         }
 
+        if (stats.CaptchaDetected)
+        {
+            CaptchaGuard.SetResult(string.IsNullOrWhiteSpace(stats.LastCaptchaText)
+                ? "Mekanik algilandi"
+                : $"Mekanik algilandi: {stats.LastCaptchaText}");
+            _ = StopPartyModulesForCaptchaAsync();
+        }
+
+        (ContinueAfterGuardCommand as AsyncRelayCommand)?.RaiseCanExecuteChanged();
         BlinkVisible = !IsCritical || !BlinkVisible;
         OnPropertyChanged(nameof(IsCritical));
+    }
+
+    private async Task ContinueAfterGuardAsync()
+    {
+        Profile.Stats.CaptchaDetected = false;
+        Profile.Stats.LastCaptchaText = string.Empty;
+        Profile.Stats.CaptchaDetectedAt = null;
+        CaptchaGuard.SetResult("Devam ediyor");
+        await StartAsync().ConfigureAwait(true);
+    }
+
+    private async Task StopPartyModulesForCaptchaAsync()
+    {
+        await PartyHeal.StopAsync().ConfigureAwait(true);
+        await PartyBuff.StopAsync().ConfigureAwait(true);
     }
 
     private async Task UpdatePreviewAsync()
@@ -797,6 +904,7 @@ public sealed class ClientViewModel : ObservableObject
         AutoAttack.RefreshFromModel();
         PartyHeal.RefreshFromModel();
         PartyBuff.RefreshFromModel();
+        CaptchaGuard.RefreshFromModel();
 
         MacroSlots.Clear();
         foreach (var slot in Profile.MacroSlots.Select(s => new MacroSlotViewModel(s)))

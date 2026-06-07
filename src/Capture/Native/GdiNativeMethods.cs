@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 
-namespace Rom.Capture.Native;
+namespace BabeMacro.Capture.Native;
 
 internal static class GdiNativeMethods
 {

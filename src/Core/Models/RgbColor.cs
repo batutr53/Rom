@@ -1,4 +1,4 @@
-namespace Rom.Core.Models;
+namespace BabeMacro.Core.Models;
 
 public readonly record struct RgbColor(byte R, byte G, byte B)
 {

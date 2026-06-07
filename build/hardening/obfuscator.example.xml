@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ObfuscatorConfiguration>
+  <Assemblies>
+    <Assembly Path="publish/MacroApp.Desktop.dll" Rename="true" ControlFlow="true" StringEncryption="true" />
+    <Assembly Path="publish/MacroApp.Licensing.Client.dll" Rename="true" ControlFlow="true" StringEncryption="true" />
+  </Assemblies>
+  <KeepPublicApi>
+    <Namespace Name="MacroLicense.Contracts" />
+    <Namespace Name="MacroLicense.Contracts.RequestResponseContracts" />
+    <Namespace Name="MacroLicense.Contracts.SharedEnums" />
+  </KeepPublicApi>
+  <Notes>
+    Keep DTO and JSON contract names stable. Do not obfuscate public API contracts consumed by the API/client boundary.
+  </Notes>
+</ObfuscatorConfiguration>

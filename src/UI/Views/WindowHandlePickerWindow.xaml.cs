@@ -2,7 +2,7 @@ using System.Windows;
 using System.Windows.Input;
 using System.Windows.Interop;
 
-namespace Rom.UI.Views;
+namespace BabeMacro.UI.Views;
 
 public partial class WindowHandlePickerWindow : Window
 {

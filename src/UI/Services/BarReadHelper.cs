@@ -1,7 +1,7 @@
-using Rom.Core.Models;
-using Rom.Core.Services;
+using BabeMacro.Core.Models;
+using BabeMacro.Core.Services;
 
-namespace Rom.UI.Services;
+namespace BabeMacro.UI.Services;
 
 internal static class BarReadHelper
 {

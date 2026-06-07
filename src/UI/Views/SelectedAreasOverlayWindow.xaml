@@ -1,4 +1,4 @@
-<Window x:Class="Rom.UI.Views.SelectedAreasOverlayWindow"
+<Window x:Class="BabeMacro.UI.Views.SelectedAreasOverlayWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         WindowStyle="None"
@@ -15,14 +15,14 @@
                 VerticalAlignment="Bottom"
                 Margin="10"
                 Padding="8"
-                Background="#E6151C25"
-                BorderBrush="#FF50E3C2"
+                Background="#E6120E1C"
+                BorderBrush="#FFE2B85F"
                 BorderThickness="1"
                 CornerRadius="4">
             <StackPanel VerticalAlignment="Center">
                 <TextBlock x:Name="StatusText"
                            Text="Alanlari surukle veya koseden boyutlandir"
-                           Foreground="White"
+                           Foreground="{StaticResource TextBrush}"
                            HorizontalAlignment="Right"
                            Margin="0,0,0,6" />
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">

@@ -1,4 +1,4 @@
-namespace Rom.Core.Models;
+namespace BabeMacro.Core.Models;
 
 public readonly record struct ClientPoint(int X, int Y)
 {

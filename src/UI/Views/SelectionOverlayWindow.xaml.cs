@@ -3,9 +3,9 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
-using Rom.Core.Models;
+using BabeMacro.Core.Models;
 
-namespace Rom.UI.Views;
+namespace BabeMacro.UI.Views;
 
 public partial class SelectionOverlayWindow : Window
 {

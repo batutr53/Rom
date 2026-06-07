@@ -2,11 +2,11 @@ using System.IO;
 using System.Text.RegularExpressions;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
-using Rom.Core.Models;
-using Rom.Core.Services;
+using BabeMacro.Core.Models;
+using BabeMacro.Core.Services;
 using Tesseract;
 
-namespace Rom.UI.Services;
+namespace BabeMacro.UI.Services;
 
 public sealed partial class TesseractOcrService : ITextOcrService, IDisposable
 {

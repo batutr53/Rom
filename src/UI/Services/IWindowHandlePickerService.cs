@@ -1,6 +1,6 @@
-using Rom.Core.Models;
+using BabeMacro.Core.Models;
 
-namespace Rom.UI.Services;
+namespace BabeMacro.UI.Services;
 
 public interface IWindowHandlePickerService
 {

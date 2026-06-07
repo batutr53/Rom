@@ -1,7 +1,7 @@
 using System.Windows.Input;
-using Rom.Core.Models;
+using BabeMacro.Core.Models;
 
-namespace Rom.UI.ViewModels;
+namespace BabeMacro.UI.ViewModels;
 
 public sealed class PartyMemberHealViewModel : ObservableObject
 {

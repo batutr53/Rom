@@ -1,9 +1,9 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using Rom.Core.Models;
-using Rom.Core.Services;
+using BabeMacro.Core.Models;
+using BabeMacro.Core.Services;
 
-namespace Rom.Config.Profiles;
+namespace BabeMacro.Config.Profiles;
 
 public sealed class JsonProfileStore : IProfileStore
 {
@@ -15,7 +15,7 @@ public sealed class JsonProfileStore : IProfileStore
     };
 
     public JsonProfileStore()
-        : this(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ROM", "profiles"))
+        : this(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "BabeMacro", "profiles"))
     {
     }
 
@@ -42,14 +42,14 @@ public sealed class JsonProfileStore : IProfileStore
             .ConfigureAwait(false);
 
         var result = loaded ?? new AppProfile { Name = profileName };
-        EnsureEightClients(result);
+        EnsureMinimumClients(result);
         return result;
     }
 
     public async Task SaveAsync(AppProfile profile, CancellationToken cancellationToken)
     {
         Directory.CreateDirectory(ProfilesDirectory);
-        EnsureEightClients(profile);
+        EnsureMinimumClients(profile);
         var path = GetPath(profile.Name);
         await using var stream = File.Create(path);
         await JsonSerializer.SerializeAsync(stream, profile, SerializerOptions, cancellationToken).ConfigureAwait(false);
@@ -61,25 +61,32 @@ public sealed class JsonProfileStore : IProfileStore
         return Path.Combine(ProfilesDirectory, $"{safeName}.json");
     }
 
-    private static void EnsureEightClients(AppProfile profile)
+    private static void EnsureMinimumClients(AppProfile profile)
     {
         profile.Clients ??= [];
         profile.PartyHeal ??= new PartyHealSettings();
         profile.PartyBuff ??= new PartyBuffSettings();
 
-        for (var index = profile.Clients.Count + 1; index <= 8; index++)
+        for (var index = profile.Clients.Count + 1; index <= 3; index++)
         {
             profile.Clients.Add(ClientProfile.CreateDefault(index));
         }
 
-        foreach (var client in profile.Clients.Take(8))
+        foreach (var client in profile.Clients)
         {
+            if (string.Equals(client.Name, $"Istemci {client.Index}", StringComparison.OrdinalIgnoreCase))
+            {
+                client.Name = $"Client {client.Index}";
+            }
+
             client.Target ??= new WindowTargetSnapshot();
             client.AutoAttack ??= new AutoAttackSettings();
             client.PartyHeal ??= new PartyHealSettings();
             client.PartyBuff ??= new PartyBuffSettings();
+            client.CaptchaGuard ??= CaptchaGuardSettings.CreateDefault();
             client.PartyHeal.Target = client.Target;
             client.PartyBuff.Target = client.Target;
+            EnsureCaptchaGuard(client.CaptchaGuard);
 
             if (client.MacroSlots.Count == 0)
             {
@@ -163,6 +170,17 @@ public sealed class JsonProfileStore : IProfileStore
             skill.CooldownMs = Math.Max(50, skill.CooldownMs);
             skill.RandomJitterMs = Math.Max(0, skill.RandomJitterMs);
             skill.Priority = Math.Clamp(skill.Priority, 1, 1000);
+        }
+    }
+
+    private static void EnsureCaptchaGuard(CaptchaGuardSettings settings)
+    {
+        settings.ScanIntervalMs = Math.Clamp(settings.ScanIntervalMs <= 0 ? 1500 : settings.ScanIntervalMs, 500, 10000);
+        if (string.IsNullOrWhiteSpace(settings.Keywords)
+            || string.Equals(settings.Keywords, "captcha;dogrulama;guvenlik;robot;insan;verification;security;human;code;kod", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(settings.Keywords, "uyari;mekanik;dogrulama;guvenlik;robot;insan;verification;security;human;code;kod", StringComparison.OrdinalIgnoreCase))
+        {
+            settings.Keywords = CaptchaGuardSettings.CreateDefault().Keywords;
         }
     }
 

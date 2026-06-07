@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <None Include="..\..\tessdata\eng.traineddata" Link="tessdata\eng.traineddata" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\babemacro-logo.png" />
+    <Resource Include="Assets\babemacro-icon.png" />
+    <Resource Include="Assets\babemacro.ico" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Core\BabeMacro.Core.csproj" />
+    <ProjectReference Include="..\Input\BabeMacro.Input.csproj" />
+    <ProjectReference Include="..\Capture\BabeMacro.Capture.csproj" />
+    <ProjectReference Include="..\Config\BabeMacro.Config.csproj" />
+    <ProjectReference Include="..\MacroApp.Licensing.Client\MacroApp.Licensing.Client.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Tesseract" Version="5.2.0" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\babemacro.ico</ApplicationIcon>
+    <AssemblyName>BabeMacro.UI</AssemblyName>
+  </PropertyGroup>
+
+</Project>

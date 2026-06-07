@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 
-namespace Rom.Input.Native;
+namespace BabeMacro.Input.Native;
 
 internal static class NativeMethods
 {

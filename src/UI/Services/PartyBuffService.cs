@@ -1,7 +1,8 @@
-using Rom.Core.Models;
-using Rom.Core.Services;
+using BabeMacro.Core.Models;
+using BabeMacro.Core.Services;
+using MacroApp.Licensing.Client.LicenseGate;
 
-namespace Rom.UI.Services;
+namespace BabeMacro.UI.Services;
 
 public sealed class PartyBuffService : IPartyBuffService
 {
@@ -9,6 +10,7 @@ public sealed class PartyBuffService : IPartyBuffService
     private readonly IInputRouter _input;
     private readonly IInputActionQueue _queue;
     private readonly ILogSink _log;
+    private readonly ILicenseGate _licenseGate;
     private CancellationTokenSource? _cts;
     private Task? _loop;
 
@@ -16,12 +18,14 @@ public sealed class PartyBuffService : IPartyBuffService
         IWindowTargetingService targeting,
         IInputRouter input,
         IInputActionQueue queue,
-        ILogSink log)
+        ILogSink log,
+        ILicenseGate licenseGate)
     {
         _targeting = targeting;
         _input = input;
         _queue = queue;
         _log = log;
+        _licenseGate = licenseGate;
     }
 
     public bool IsRunning => _loop is { IsCompleted: false };
@@ -71,8 +75,10 @@ public sealed class PartyBuffService : IPartyBuffService
 
         try
         {
+            await EnsureLicensedAsync(cancellationToken).ConfigureAwait(false);
             while (!cancellationToken.IsCancellationRequested)
             {
+                await EnsureLicensedAsync(cancellationToken).ConfigureAwait(false);
                 if (!settings.Target.HasTarget)
                 {
                     UpdateAllEnabled(runtime, settings.Members, "Pencere sec");
@@ -125,6 +131,7 @@ public sealed class PartyBuffService : IPartyBuffService
                     state.Status.Status = "Gonderiliyor";
                     EmitUpdate(runtime, $"Uye {member.Index} buff sirasi", onUpdate);
 
+                    await EnsureLicensedAsync(cancellationToken).ConfigureAwait(false);
                     await _queue.EnqueueAsync(
                         $"party-buff-{member.Index}",
                         InputActionPriority.Normal,
@@ -147,6 +154,7 @@ public sealed class PartyBuffService : IPartyBuffService
 
                     if (settings.Mode is PartyBuffMode.BuffAndAc or PartyBuffMode.OnlyAc)
                     {
+                        await EnsureLicensedAsync(cancellationToken).ConfigureAwait(false);
                         await _queue.EnqueueAsync(
                             $"party-ac-{member.Index}",
                             InputActionPriority.Normal,
@@ -194,6 +202,15 @@ public sealed class PartyBuffService : IPartyBuffService
         {
             _log.Info("Parti Buff", "Parti buff durduruldu");
             EmitUpdate(runtime, "Parti buff durduruldu", onUpdate);
+        }
+    }
+
+    private async Task EnsureLicensedAsync(CancellationToken cancellationToken)
+    {
+        var result = await _licenseGate.EnsureCanRunAsync("PartyBuff", cancellationToken).ConfigureAwait(false);
+        if (!result.Allowed)
+        {
+            throw new OperationCanceledException($"Lisans doğrulanamadı: {result.Reason}", cancellationToken);
         }
     }
 

@@ -1,7 +1,7 @@
-using Rom.Core.Models;
-using Rom.UI.Views;
+using BabeMacro.Core.Models;
+using BabeMacro.UI.Views;
 
-namespace Rom.UI.Services;
+namespace BabeMacro.UI.Services;
 
 public sealed class SelectionOverlayService : ISelectionOverlayService
 {

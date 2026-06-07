@@ -1,7 +1,8 @@
-using Rom.Core.Models;
-using Rom.Core.Services;
+using BabeMacro.Core.Models;
+using BabeMacro.Core.Services;
+using MacroApp.Licensing.Client.LicenseGate;
 
-namespace Rom.UI.Services;
+namespace BabeMacro.UI.Services;
 
 public sealed class PartyHealService : IPartyHealService
 {
@@ -10,6 +11,7 @@ public sealed class PartyHealService : IPartyHealService
     private readonly IInputRouter _input;
     private readonly IInputActionQueue _queue;
     private readonly ILogSink _log;
+    private readonly ILicenseGate _licenseGate;
     private CancellationTokenSource? _cts;
     private Task? _loop;
 
@@ -18,13 +20,15 @@ public sealed class PartyHealService : IPartyHealService
         IWindowCaptureService capture,
         IInputRouter input,
         IInputActionQueue queue,
-        ILogSink log)
+        ILogSink log,
+        ILicenseGate licenseGate)
     {
         _targeting = targeting;
         _capture = capture;
         _input = input;
         _queue = queue;
         _log = log;
+        _licenseGate = licenseGate;
     }
 
     public bool IsRunning => _loop is { IsCompleted: false };
@@ -74,8 +78,10 @@ public sealed class PartyHealService : IPartyHealService
 
         try
         {
+            await EnsureLicensedAsync(cancellationToken).ConfigureAwait(false);
             while (!cancellationToken.IsCancellationRequested)
             {
+                await EnsureLicensedAsync(cancellationToken).ConfigureAwait(false);
                 if (!settings.Target.HasTarget)
                 {
                     UpdateAllEnabled(runtime, settings.Members, "Pencere sec");
@@ -214,6 +220,7 @@ public sealed class PartyHealService : IPartyHealService
         EmitUpdate(runtime, $"Uye {member.Index} heal aliyor", onUpdate);
         _log.Info("Parti Heal", $"Uye {member.Index} HP {state.Status.CurrentHpPercent}% -> {settings.HealKey}");
 
+        await EnsureLicensedAsync(cancellationToken).ConfigureAwait(false);
         await _queue.EnqueueAsync(
             $"party-heal-{member.Index}",
             InputActionPriority.High,
@@ -241,6 +248,15 @@ public sealed class PartyHealService : IPartyHealService
         state.Status.LastHealAt = completedAt;
         state.Status.Status = "Iyilestirildi";
         EmitUpdate(runtime, $"Uye {member.Index} iyilestirildi", onUpdate);
+    }
+
+    private async Task EnsureLicensedAsync(CancellationToken cancellationToken)
+    {
+        var result = await _licenseGate.EnsureCanRunAsync("PartyHeal", cancellationToken).ConfigureAwait(false);
+        if (!result.Allowed)
+        {
+            throw new OperationCanceledException($"Lisans doğrulanamadı: {result.Reason}", cancellationToken);
+        }
     }
 
     private static bool IsMemberValid(PartyMemberHealSettings member)

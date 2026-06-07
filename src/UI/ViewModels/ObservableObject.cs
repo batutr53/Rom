@@ -1,7 +1,7 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 
-namespace Rom.UI.ViewModels;
+namespace BabeMacro.UI.ViewModels;
 
 public abstract class ObservableObject : INotifyPropertyChanged
 {

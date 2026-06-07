@@ -1,4 +1,4 @@
-namespace Rom.Core.Models;
+namespace BabeMacro.Core.Models;
 
 public sealed class PartyHealSettings
 {

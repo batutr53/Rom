@@ -1,8 +1,8 @@
 using System.Collections.ObjectModel;
 using System.Windows;
-using Rom.Core.Services;
+using BabeMacro.Core.Services;
 
-namespace Rom.UI.ViewModels;
+namespace BabeMacro.UI.ViewModels;
 
 public sealed class LogEntryViewModel
 {

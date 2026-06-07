@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Core\BabeMacro.Core.csproj" />
+    <ProjectReference Include="..\..\src\UI\BabeMacro.UI.csproj" />
+    <ProjectReference Include="..\..\src\MacroApp.Licensing.Client\MacroApp.Licensing.Client.csproj" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+</Project>

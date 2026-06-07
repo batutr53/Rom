@@ -1,6 +1,6 @@
-using Rom.Core.Models;
+using BabeMacro.Core.Models;
 
-namespace Rom.Core.Automation;
+namespace BabeMacro.Core.Automation;
 
 public sealed class MacroEngine
 {

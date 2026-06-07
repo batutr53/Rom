@@ -1,0 +1,32 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/MacroApp.Desktop/MacroApp.Desktop.csproj" />
+    <Project Path="src/MacroApp.Licensing.Client/MacroApp.Licensing.Client.csproj" />
+    <Project Path="src/MacroLicense.Api/MacroLicense.Api.csproj" />
+    <Project Path="src/MacroLicense.Application/MacroLicense.Application.csproj" />
+    <Project Path="src/MacroLicense.Contracts/MacroLicense.Contracts.csproj" />
+    <Project Path="src/MacroLicense.Domain/MacroLicense.Domain.csproj" />
+    <Project Path="src/MacroLicense.Infrastructure/MacroLicense.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/src/Capture/">
+    <Project Path="src/Capture/BabeMacro.Capture.csproj" />
+  </Folder>
+  <Folder Name="/src/Config/">
+    <Project Path="src/Config/BabeMacro.Config.csproj" />
+  </Folder>
+  <Folder Name="/src/Core/">
+    <Project Path="src/Core/BabeMacro.Core.csproj" />
+  </Folder>
+  <Folder Name="/src/Input/">
+    <Project Path="src/Input/BabeMacro.Input.csproj" />
+  </Folder>
+  <Folder Name="/src/UI/">
+    <Project Path="src/UI/BabeMacro.UI.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Macro.Tests/BabeMacro.Macro.Tests.csproj" />
+    <Project Path="tests/MacroApp.Licensing.Client.Tests/MacroApp.Licensing.Client.Tests.csproj" />
+    <Project Path="tests/MacroLicense.IntegrationTests/MacroLicense.IntegrationTests.csproj" />
+    <Project Path="tests/MacroLicense.UnitTests/MacroLicense.UnitTests.csproj" />
+  </Folder>
+</Solution>

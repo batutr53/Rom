@@ -1,11 +1,13 @@
 using System.Windows;
+using BabeMacro.UI.Services;
 
-namespace Rom.UI;
+namespace BabeMacro.UI;
 
 public partial class MainWindow : Window
 {
     public MainWindow()
     {
         InitializeComponent();
+        WindowThemeService.Apply(this);
     }
 }

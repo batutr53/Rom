@@ -1,10 +1,10 @@
-namespace Rom.Core.Models;
+namespace BabeMacro.Core.Models;
 
 public sealed class AppProfile
 {
     public string Name { get; set; } = "Default";
     public bool DebugEnabled { get; set; }
-    public List<ClientProfile> Clients { get; set; } = Enumerable.Range(1, 8)
+    public List<ClientProfile> Clients { get; set; } = Enumerable.Range(1, 3)
         .Select(ClientProfile.CreateDefault)
         .ToList();
 
@@ -27,6 +27,7 @@ public sealed class ClientProfile
     public AutoAttackSettings AutoAttack { get; set; } = new();
     public PartyHealSettings PartyHeal { get; set; } = new();
     public PartyBuffSettings PartyBuff { get; set; } = new();
+    public CaptchaGuardSettings CaptchaGuard { get; set; } = CaptchaGuardSettings.CreateDefault();
     public ClientRuntimeStats Stats { get; set; } = new();
 
     public static ClientProfile CreateDefault(int index)
@@ -35,10 +36,11 @@ public sealed class ClientProfile
         return new ClientProfile
         {
             Index = index,
-            Name = $"Istemci {index}",
+            Name = $"Client {index}",
             Target = target,
             MacroSlots = Enumerable.Range(1, 8).Select(MacroSlotSettings.CreateDefault).ToList(),
             AutoAttack = CreateDefaultAutoAttack(),
+            CaptchaGuard = CaptchaGuardSettings.CreateDefault(),
             ClickSlots =
             [
                 new ClickSlotSettings { Name = "Y", PeriodMs = 1000 },
@@ -63,6 +65,16 @@ public sealed class ClientProfile
             new AttackSkillSettings { Name = "Skill 2", Key = "2", CooldownMs = 1500, CastMs = 0, Priority = 90 }
         ]
     };
+}
+
+public sealed class CaptchaGuardSettings
+{
+    public bool IsEnabled { get; set; }
+    public ClientRect Area { get; set; } = ClientRect.Empty;
+    public int ScanIntervalMs { get; set; } = 1500;
+    public string Keywords { get; set; } = "uyari;mekanik;gorev;islem;sonuc;cevap;kod;code;input;confirm";
+
+    public static CaptchaGuardSettings CreateDefault() => new();
 }
 
 public sealed class WindowTargetSnapshot
@@ -155,6 +167,9 @@ public sealed class ClientRuntimeStats
     public string LastTargetName { get; set; } = string.Empty;
     public DateTimeOffset LastInputAt { get; set; }
     public string LastMessage { get; set; } = "Bosta";
+    public bool CaptchaDetected { get; set; }
+    public string LastCaptchaText { get; set; } = string.Empty;
+    public DateTimeOffset? CaptchaDetectedAt { get; set; }
 }
 
 public enum BarTriggerMode

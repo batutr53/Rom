@@ -1,6 +1,6 @@
-using Rom.Input.Native;
+using BabeMacro.Input.Native;
 
-namespace Rom.Input;
+namespace BabeMacro.Input;
 
 internal static class KeyMapper
 {

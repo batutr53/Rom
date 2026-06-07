@@ -1,4 +1,4 @@
-namespace Rom.Core.Automation;
+namespace BabeMacro.Core.Automation;
 
 public sealed class MacroScheduler
 {

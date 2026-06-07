@@ -1,11 +1,11 @@
 using System.Collections.ObjectModel;
 using System.Windows;
 using System.Windows.Input;
-using Rom.Core.Models;
-using Rom.Core.Services;
-using Rom.UI.Services;
+using BabeMacro.Core.Models;
+using BabeMacro.Core.Services;
+using BabeMacro.UI.Services;
 
-namespace Rom.UI.ViewModels;
+namespace BabeMacro.UI.ViewModels;
 
 public sealed class PartyHealViewModel : ObservableObject
 {
@@ -268,7 +268,7 @@ public sealed class PartyHealViewModel : ObservableObject
             return true;
         }
 
-        MessageBox.Show("Once client icin pencere sec.", "ROM", MessageBoxButton.OK, MessageBoxImage.Information);
+        MessageBox.Show("Once client icin pencere sec.", "BabeMacro", MessageBoxButton.OK, MessageBoxImage.Information);
         return false;
     }
 

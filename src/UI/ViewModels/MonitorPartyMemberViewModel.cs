@@ -1,6 +1,6 @@
 using System.ComponentModel;
 
-namespace Rom.UI.ViewModels;
+namespace BabeMacro.UI.ViewModels;
 
 public sealed class MonitorPartyMemberViewModel : ObservableObject, IDisposable
 {

@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace Rom.Core.Models;
+namespace BabeMacro.Core.Models;
 
 public enum ActionIntentType
 {
