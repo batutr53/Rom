@@ -1,4 +1,5 @@
 using System.IO;
+using System.Reflection;
 using System.Text.RegularExpressions;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -10,6 +11,8 @@ namespace BabeMacro.UI.Services;
 
 public sealed partial class TesseractOcrService : ITextOcrService, IDisposable
 {
+    private const string EnglishDataFileName = "eng.traineddata";
+    private const string EmbeddedEnglishDataResource = "BabeMacro.tessdata.eng.traineddata";
     private readonly ILogSink _log;
     private readonly string _dataPath;
     private readonly object _engineGate = new();
@@ -19,14 +22,10 @@ public sealed partial class TesseractOcrService : ITextOcrService, IDisposable
     public TesseractOcrService(ILogSink log)
     {
         _log = log;
-        _dataPath = Path.Combine(AppContext.BaseDirectory, "tessdata");
-        if (!Directory.Exists(_dataPath))
-        {
-            _dataPath = Path.Combine(Directory.GetCurrentDirectory(), "tessdata");
-        }
+        _dataPath = ResolveDataPath(log);
     }
 
-    public bool IsAvailable => File.Exists(Path.Combine(_dataPath, "eng.traineddata"));
+    public bool IsAvailable => File.Exists(Path.Combine(_dataPath, EnglishDataFileName));
 
     public Task<string> ReadTextAsync(CapturedFrame frame, ClientRect area, CancellationToken cancellationToken)
     {
@@ -97,6 +96,57 @@ public sealed partial class TesseractOcrService : ITextOcrService, IDisposable
                 return false;
             }
         }
+    }
+
+    private static string ResolveDataPath(ILogSink log)
+    {
+        var basePath = Path.Combine(AppContext.BaseDirectory, "tessdata");
+        if (HasEnglishData(basePath))
+        {
+            return basePath;
+        }
+
+        var currentPath = Path.Combine(Directory.GetCurrentDirectory(), "tessdata");
+        if (HasEnglishData(currentPath))
+        {
+            return currentPath;
+        }
+
+        var localPath = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "BabeMacro",
+            "tessdata");
+
+        try
+        {
+            Directory.CreateDirectory(localPath);
+            var targetPath = Path.Combine(localPath, EnglishDataFileName);
+            if (!File.Exists(targetPath) || new FileInfo(targetPath).Length == 0)
+            {
+                using var resource = Assembly.GetExecutingAssembly().GetManifestResourceStream(EmbeddedEnglishDataResource);
+                if (resource is not null)
+                {
+                    using var file = File.Create(targetPath);
+                    resource.CopyTo(file);
+                }
+            }
+
+            if (HasEnglishData(localPath))
+            {
+                return localPath;
+            }
+        }
+        catch (Exception ex)
+        {
+            log.Error("OCR", "Gomulu OCR dosyasi acilamadi", ex);
+        }
+
+        return basePath;
+    }
+
+    private static bool HasEnglishData(string path)
+    {
+        return File.Exists(Path.Combine(path, EnglishDataFileName));
     }
 
     private static IEnumerable<OcrCandidate> BuildCandidates(CapturedFrame frame, ClientRect area)

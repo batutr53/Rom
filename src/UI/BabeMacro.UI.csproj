@@ -2,11 +2,13 @@
 
   <ItemGroup>
     <None Include="..\..\tessdata\eng.traineddata" Link="tessdata\eng.traineddata" CopyToOutputDirectory="PreserveNewest" />
+    <EmbeddedResource Include="..\..\tessdata\eng.traineddata" LogicalName="BabeMacro.tessdata.eng.traineddata" />
   </ItemGroup>
 
   <ItemGroup>
     <Resource Include="Assets\babemacro-logo.png" />
     <Resource Include="Assets\babemacro-icon.png" />
+    <Resource Include="Assets\babemacro-banner.png" />
     <Resource Include="Assets\babemacro.ico" />
   </ItemGroup>
 
@@ -31,6 +33,12 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\babemacro.ico</ApplicationIcon>
     <AssemblyName>BabeMacro.UI</AssemblyName>
+    <Version>1.0.0</Version>
+    <AssemblyTitle>BabeMacro</AssemblyTitle>
+    <Product>BabeMacro</Product>
+    <Description>BabeMacro</Description>
+    <Company>BabeMacro</Company>
+    <Copyright>Copyright (c) BabeMacro</Copyright>
   </PropertyGroup>
 
 </Project>

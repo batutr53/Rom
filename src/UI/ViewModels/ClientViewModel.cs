@@ -4,6 +4,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using System.Media;
 using MacroApp.Licensing.Client.LicenseGate;
 using BabeMacro.Core.Models;
 using BabeMacro.Core.Services;
@@ -36,8 +37,14 @@ public sealed class ClientViewModel : ObservableObject
     private string _hpReadout = "-";
     private string _mpReadout = "-";
     private string _targetOcrReadout = "-";
+    private string _lastInputText = "-";
+    private string _lastInputAtText = "-";
+    private string _lastLoopText = "-";
+    private string _lastErrorText = "-";
     private ImageSource? _hpPreview;
     private ImageSource? _mpPreview;
+    private DateTimeOffset? _lastGuardAlertAt;
+    private DateTimeOffset _lastCriticalHpAlertAt = DateTimeOffset.MinValue;
 
     public ClientViewModel(
         ClientProfile profile,
@@ -69,6 +76,7 @@ public sealed class ClientViewModel : ObservableObject
         PartyHeal = new PartyHealViewModel(profile.PartyHeal, targeting, capture, selection, new PartyHealService(targeting, capture, inputRouter, inputQueue, log, licenseGate), log);
         PartyBuff = new PartyBuffViewModel(profile.PartyBuff, new PartyBuffService(targeting, inputRouter, inputQueue, log, licenseGate), log);
         CaptchaGuard = new CaptchaGuardViewModel(profile.CaptchaGuard);
+        Alerts = new ClientAlertViewModel(profile.Alerts);
         MacroSlots = new ObservableCollection<MacroSlotViewModel>(profile.MacroSlots.Select(s => new MacroSlotViewModel(s)));
         ClickSlots = new ObservableCollection<ClickSlotViewModel>(profile.ClickSlots.Select(s => new ClickSlotViewModel(s)));
 
@@ -94,6 +102,7 @@ public sealed class ClientViewModel : ObservableObject
         LastHpPercent = profile.Stats.LastHpPercent;
         LastMpPercent = profile.Stats.LastMpPercent;
         LastMessage = profile.Stats.LastMessage;
+        ApplyRuntimeStats(profile.Stats);
 
         _previewTimer = new DispatcherTimer
         {
@@ -112,6 +121,7 @@ public sealed class ClientViewModel : ObservableObject
     public PartyHealViewModel PartyHeal { get; }
     public PartyBuffViewModel PartyBuff { get; }
     public CaptchaGuardViewModel CaptchaGuard { get; }
+    public ClientAlertViewModel Alerts { get; }
 
     public ICommand RefreshWindowsCommand { get; }
     public ICommand BindWindowCommand { get; }
@@ -241,6 +251,30 @@ public sealed class ClientViewModel : ObservableObject
     {
         get => _targetOcrReadout;
         private set => SetProperty(ref _targetOcrReadout, value);
+    }
+
+    public string LastInputText
+    {
+        get => _lastInputText;
+        private set => SetProperty(ref _lastInputText, value);
+    }
+
+    public string LastInputAtText
+    {
+        get => _lastInputAtText;
+        private set => SetProperty(ref _lastInputAtText, value);
+    }
+
+    public string LastLoopText
+    {
+        get => _lastLoopText;
+        private set => SetProperty(ref _lastLoopText, value);
+    }
+
+    public string LastErrorText
+    {
+        get => _lastErrorText;
+        private set => SetProperty(ref _lastErrorText, value);
     }
 
     public string Header => Name;
@@ -685,6 +719,7 @@ public sealed class ClientViewModel : ObservableObject
         LastHpPercent = stats.LastHpPercent;
         LastMpPercent = stats.LastMpPercent;
         LastMessage = stats.LastMessage;
+        ApplyRuntimeStats(stats);
         if (!string.IsNullOrWhiteSpace(stats.LastTargetName))
         {
             TargetOcrReadout = stats.LastTargetName;
@@ -698,9 +733,20 @@ public sealed class ClientViewModel : ObservableObject
             _ = StopPartyModulesForCaptchaAsync();
         }
 
+        TryPlayAlerts(stats);
         (ContinueAfterGuardCommand as AsyncRelayCommand)?.RaiseCanExecuteChanged();
         BlinkVisible = !IsCritical || !BlinkVisible;
         OnPropertyChanged(nameof(IsCritical));
+    }
+
+    private void ApplyRuntimeStats(ClientRuntimeStats stats)
+    {
+        LastInputText = string.IsNullOrWhiteSpace(stats.LastInputText) ? "-" : stats.LastInputText;
+        LastInputAtText = stats.LastInputAt == default
+            ? "-"
+            : stats.LastInputAt.ToLocalTime().ToString("HH:mm:ss");
+        LastLoopText = stats.LastLoopMs <= 0 ? "-" : $"{stats.LastLoopMs} ms";
+        LastErrorText = string.IsNullOrWhiteSpace(stats.LastError) ? "-" : stats.LastError;
     }
 
     private async Task ContinueAfterGuardAsync()
@@ -905,6 +951,7 @@ public sealed class ClientViewModel : ObservableObject
         PartyHeal.RefreshFromModel();
         PartyBuff.RefreshFromModel();
         CaptchaGuard.RefreshFromModel();
+        Alerts.RefreshFromModel();
 
         MacroSlots.Clear();
         foreach (var slot in Profile.MacroSlots.Select(s => new MacroSlotViewModel(s)))
@@ -927,6 +974,51 @@ public sealed class ClientViewModel : ObservableObject
             ClientPerformanceMode.DusukYuk => TimeSpan.FromMilliseconds(800),
             _ => TimeSpan.FromMilliseconds(400)
         };
+    }
+
+    private void TryPlayAlerts(ClientRuntimeStats stats)
+    {
+        if (stats.CaptchaDetected && Alerts.Model.BeepOnGuard)
+        {
+            var marker = stats.CaptchaDetectedAt ?? DateTimeOffset.UtcNow;
+            if (_lastGuardAlertAt != marker)
+            {
+                _lastGuardAlertAt = marker;
+                PlayAlertSound();
+                _log.Warn(Name, "Mekanik Guard alarmi caldi");
+            }
+        }
+
+        if (!Alerts.Model.BeepOnCriticalHp || !Hp.IsEnabled)
+        {
+            return;
+        }
+
+        if (stats.LastHpPercent <= 0 || stats.LastHpPercent > Alerts.Model.CriticalHpPercent)
+        {
+            return;
+        }
+
+        var now = DateTimeOffset.UtcNow;
+        if (now - _lastCriticalHpAlertAt < TimeSpan.FromMilliseconds(Alerts.Model.RepeatIntervalMs))
+        {
+            return;
+        }
+
+        _lastCriticalHpAlertAt = now;
+        PlayAlertSound();
+        _log.Warn(Name, $"Kritik HP alarmi: {stats.LastHpPercent:F0}%");
+    }
+
+    private static void PlayAlertSound()
+    {
+        try
+        {
+            SystemSounds.Exclamation.Play();
+        }
+        catch
+        {
+        }
     }
 
     private sealed record BarPreview(int Width, int Height, int Stride, byte[] Pixels);

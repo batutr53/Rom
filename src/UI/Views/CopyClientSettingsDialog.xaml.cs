@@ -15,11 +15,13 @@ public partial class CopyClientSettingsDialog : Window
             clients
                 .OrderBy(client => client.Profile.Index)
                 .Select(client => new CopyClientSelectionItemViewModel(client, ReferenceEquals(client, source))));
+        Options = CopyClientSettingsOptions.All();
         SourceText = $"{source.Name} ayarlari secilen clientlara kopyalanacak.";
         DataContext = this;
     }
 
     public ObservableCollection<CopyClientSelectionItemViewModel> Items { get; }
+    public CopyClientSettingsOptions Options { get; }
     public string SourceText { get; }
     public IReadOnlyList<ClientViewModel> SelectedClients => Items
         .Where(item => item.IsSelected && item.CanSelect)

@@ -1,7 +1,10 @@
 using System.Collections.ObjectModel;
+using System.IO;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Windows;
 using System.Windows.Input;
+using Microsoft.Win32;
 using MacroApp.Licensing.Client.LicenseGate;
 using MacroApp.Licensing.Client.SessionManager;
 using BabeMacro.Core.Models;
@@ -28,6 +31,12 @@ public sealed class MainViewModel : ObservableObject
     private object? _selectedTab;
     private InputDispatchMode _selectedInputMode;
     private string _clientEntitlementText = "Client hakki kontrol ediliyor.";
+    private static readonly JsonSerializerOptions ProfileJsonOptions = new()
+    {
+        WriteIndented = true,
+        PropertyNameCaseInsensitive = true,
+        Converters = { new JsonStringEnumConverter() }
+    };
 
     public MainViewModel(
         AppProfile profile,
@@ -41,9 +50,11 @@ public sealed class MainViewModel : ObservableObject
         ISelectionOverlayService selection,
         IWindowHandlePickerService hwndPicker,
         LogViewModel log,
-        LicensingRuntime licensing)
+        LicensingRuntime licensing,
+        GameModuleDefinition selectedModule)
     {
         Profile = profile;
+        SelectedModule = selectedModule;
         _profileStore = profileStore;
         _targeting = targeting;
         _capture = capture;
@@ -81,13 +92,17 @@ public sealed class MainViewModel : ObservableObject
         });
         StartAllCommand = new AsyncRelayCommand(StartAllAsync);
         StopAllCommand = new AsyncRelayCommand(StopAllAsync);
+        EmergencyStopCommand = new AsyncRelayCommand(EmergencyStopAsync);
         AddClientCommand = new AsyncRelayCommand(AddClientAsync);
+        ExportProfileCommand = new AsyncRelayCommand(ExportProfileAsync);
+        ImportProfileCommand = new AsyncRelayCommand(ImportProfileAsync);
         CopyClientSettingsCommand = new RelayCommand(CopyClientSettings, client => client is ClientViewModel);
         SelectedInputMode = inputRouter.Mode;
         _ = RefreshClientEntitlementAsync();
     }
 
     public AppProfile Profile { get; }
+    public GameModuleDefinition SelectedModule { get; }
     public LogViewModel Log { get; }
     public ObservableCollection<ClientViewModel> Clients { get; }
     public ObservableCollection<object> Tabs { get; }
@@ -98,8 +113,15 @@ public sealed class MainViewModel : ObservableObject
     public ICommand RefreshAllCommand { get; }
     public ICommand StartAllCommand { get; }
     public ICommand StopAllCommand { get; }
+    public ICommand EmergencyStopCommand { get; }
     public ICommand AddClientCommand { get; }
+    public ICommand ExportProfileCommand { get; }
+    public ICommand ImportProfileCommand { get; }
     public ICommand CopyClientSettingsCommand { get; }
+    public string WindowTitle => $"BabeMacro - {SelectedModule.DisplayName}";
+    public string ModuleName => SelectedModule.DisplayName;
+    public string ModuleStatus => SelectedModule.Status;
+    public string ModuleSubtitle => SelectedModule.Subtitle;
 
     public string ClientEntitlementText
     {
@@ -183,6 +205,64 @@ public sealed class MainViewModel : ObservableObject
         Log.Info("Ayar", $"Profil kaydedildi: {_profileStore.ProfilesDirectory}");
     }
 
+    private async Task ExportProfileAsync()
+    {
+        var dialog = new SaveFileDialog
+        {
+            Title = "BabeMacro profilini disa aktar",
+            Filter = "BabeMacro Profile (*.json)|*.json|Tum dosyalar (*.*)|*.*",
+            FileName = $"{SanitizeFileName(Profile.Name)}.babemacro-profile.json",
+            AddExtension = true,
+            DefaultExt = ".json"
+        };
+
+        if (dialog.ShowDialog(Application.Current?.MainWindow) != true)
+        {
+            return;
+        }
+
+        await using var stream = File.Create(dialog.FileName);
+        await JsonSerializer.SerializeAsync(stream, Profile, ProfileJsonOptions, CancellationToken.None).ConfigureAwait(true);
+        Log.Info("Profil", $"Profil disa aktarildi: {dialog.FileName}");
+    }
+
+    private async Task ImportProfileAsync()
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = "BabeMacro profilini ice aktar",
+            Filter = "BabeMacro Profile (*.json)|*.json|Tum dosyalar (*.*)|*.*",
+            Multiselect = false
+        };
+
+        if (dialog.ShowDialog(Application.Current?.MainWindow) != true)
+        {
+            return;
+        }
+
+        try
+        {
+            await StopAllAsync().ConfigureAwait(true);
+            await using var stream = File.OpenRead(dialog.FileName);
+            var imported = await JsonSerializer.DeserializeAsync<AppProfile>(stream, ProfileJsonOptions, CancellationToken.None).ConfigureAwait(true);
+            if (imported is null)
+            {
+                MessageBox.Show("Profil dosyasi okunamadi.", "BabeMacro", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            var session = await _licensing.SessionManager.LoadEncryptedSessionAsync(CancellationToken.None).ConfigureAwait(true);
+            ApplyImportedProfile(imported, GetEffectiveMaxClients(session));
+            await SaveAsync().ConfigureAwait(true);
+            Log.Info("Profil", $"Profil ice aktarildi: {dialog.FileName}");
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Profil", "Profil ice aktarma basarisiz.", ex);
+            MessageBox.Show(ex.Message, "Profil ice aktarma basarisiz", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
     private async Task AddClientAsync()
     {
         var session = await _licensing.SessionManager.LoadEncryptedSessionAsync(CancellationToken.None).ConfigureAwait(true);
@@ -249,6 +329,12 @@ public sealed class MainViewModel : ObservableObject
         }
     }
 
+    private async Task EmergencyStopAsync()
+    {
+        await StopAllAsync().ConfigureAwait(true);
+        Log.Warn("Acil", "Tum clientlar ve parti modulleri durduruldu.");
+    }
+
     private async Task StartAllAsync()
     {
         var gate = await _licenseGate.EnsureCanRunAsync("Macro.Start", CancellationToken.None).ConfigureAwait(true);
@@ -308,7 +394,7 @@ public sealed class MainViewModel : ObservableObject
 
         foreach (var target in targets)
         {
-            CopySettings(source.Profile, target.Profile);
+            CopySettings(source.Profile, target.Profile, dialog.Options);
             target.RefreshFromProfile();
         }
 
@@ -316,25 +402,131 @@ public sealed class MainViewModel : ObservableObject
         Log.Info("Kopya", $"{source.Name} ayarlari {targets.Count} aktif clienta kopyalandi");
     }
 
-    private static void CopySettings(ClientProfile source, ClientProfile target)
+    private static void CopySettings(ClientProfile source, ClientProfile target, CopyClientSettingsOptions options)
     {
-        target.PerformanceMode = source.PerformanceMode;
+        if (options.CopyPerformance)
+        {
+            target.PerformanceMode = source.PerformanceMode;
+        }
 
-        ApplyClone(source.Hp, target.Hp);
-        ApplyClone(source.Mp, target.Mp);
-        target.MacroSlots = Clone(source.MacroSlots);
-        target.ClickSlots = Clone(source.ClickSlots);
-        ApplyClone(source.AutoAttack, target.AutoAttack);
-        ApplyClone(source.PartyHeal, target.PartyHeal);
-        ApplyClone(source.PartyBuff, target.PartyBuff);
+        if (options.CopyBars)
+        {
+            ApplyClone(source.Hp, target.Hp);
+            ApplyClone(source.Mp, target.Mp);
+        }
+
+        if (options.CopyMacros)
+        {
+            target.MacroSlots = Clone(source.MacroSlots);
+        }
+
+        if (options.CopyClicks)
+        {
+            target.ClickSlots = Clone(source.ClickSlots);
+        }
+
+        if (options.CopyAutoAttack)
+        {
+            ApplyClone(source.AutoAttack, target.AutoAttack);
+        }
+
+        if (options.CopyParty)
+        {
+            ApplyClone(source.PartyHeal, target.PartyHeal);
+            ApplyClone(source.PartyBuff, target.PartyBuff);
+        }
+
+        if (options.CopyGuard)
+        {
+            ApplyClone(source.CaptchaGuard, target.CaptchaGuard);
+        }
+
+        if (options.CopyAlerts)
+        {
+            ApplyClone(source.Alerts, target.Alerts);
+        }
+
         target.PartyHeal.Target = target.Target;
         target.PartyBuff.Target = target.Target;
     }
 
+    private void ApplyImportedProfile(AppProfile imported, int maxClients)
+    {
+        imported.Name = string.IsNullOrWhiteSpace(imported.Name) ? "Imported" : imported.Name;
+        imported.Clients ??= [];
+        while (imported.Clients.Count < 3)
+        {
+            imported.Clients.Add(ClientProfile.CreateDefault(imported.Clients.Count + 1));
+        }
+
+        foreach (var client in imported.Clients)
+        {
+            EnsureClientDefaults(client);
+        }
+
+        Profile.Name = imported.Name;
+        Profile.DebugEnabled = imported.DebugEnabled;
+        Profile.Clients = imported.Clients.OrderBy(client => client.Index).ToList();
+        Profile.PartyHeal = imported.PartyHeal ?? new();
+        Profile.PartyBuff = imported.PartyBuff ?? new();
+        Log.DebugEnabled = Profile.DebugEnabled;
+        OnPropertyChanged(nameof(ProfileName));
+        OnPropertyChanged(nameof(DebugEnabled));
+
+        Clients.Clear();
+        foreach (var clientProfile in Profile.Clients.Take(Math.Min(Profile.Clients.Count, maxClients)))
+        {
+            Clients.Add(CreateClientViewModel(clientProfile));
+        }
+
+        SelectedClient = Clients.FirstOrDefault();
+        Monitor.ReplaceClients(Clients);
+        Tabs.Clear();
+        foreach (var client in Clients)
+        {
+            Tabs.Add(client);
+        }
+
+        Tabs.Add(Monitor);
+        Tabs.Add(Account);
+        SelectedTab = SelectedClient;
+        UpdatePreviewActivity();
+    }
+
+    private static void EnsureClientDefaults(ClientProfile client)
+    {
+        client.Name = string.IsNullOrWhiteSpace(client.Name) ? $"Client {Math.Max(1, client.Index)}" : client.Name;
+        client.Index = client.Index <= 0 ? 1 : client.Index;
+        client.Target ??= new WindowTargetSnapshot();
+        client.Hp ??= BarWatcherSettings.CreateHpDefault();
+        client.Mp ??= BarWatcherSettings.CreateMpDefault();
+        client.AutoAttack ??= new AutoAttackSettings();
+        client.PartyHeal ??= new PartyHealSettings();
+        client.PartyBuff ??= new PartyBuffSettings();
+        client.CaptchaGuard ??= CaptchaGuardSettings.CreateDefault();
+        client.Alerts ??= ClientAlertSettings.CreateDefault();
+        client.MacroSlots ??= Enumerable.Range(1, 8).Select(MacroSlotSettings.CreateDefault).ToList();
+        client.ClickSlots ??=
+        [
+            new ClickSlotSettings { Name = "Y", PeriodMs = 1000 },
+            new ClickSlotSettings { Name = "Extra1", PeriodMs = 1500 },
+            new ClickSlotSettings { Name = "Extra2", PeriodMs = 2000 },
+            new ClickSlotSettings { Name = "Extra3", PeriodMs = 2500 }
+        ];
+        client.PartyHeal.Target = client.Target;
+        client.PartyBuff.Target = client.Target;
+    }
+
+    private static string SanitizeFileName(string value)
+    {
+        var safe = string.Join("_", value.Split(Path.GetInvalidFileNameChars(), StringSplitOptions.RemoveEmptyEntries));
+        return string.IsNullOrWhiteSpace(safe) ? "BabeMacro" : safe;
+    }
+
     private static T Clone<T>(T value)
     {
-        var json = JsonSerializer.Serialize(value);
-        return JsonSerializer.Deserialize<T>(json)!;
+        var json = JsonSerializer.Serialize(value, ProfileJsonOptions);
+        return JsonSerializer.Deserialize<T>(json, ProfileJsonOptions)!;
     }
 
     private static void ApplyClone<T>(T source, T target)
@@ -375,6 +567,25 @@ public sealed class MonitorTabViewModel
         _clients.Add(client);
         client.PropertyChanged += ClientOnPropertyChanged;
         client.PartyHeal.PropertyChanged += PartyHealOnPropertyChanged;
+        RebuildPartyMembers();
+    }
+
+    public void ReplaceClients(IEnumerable<ClientViewModel> clients)
+    {
+        foreach (var client in _clients)
+        {
+            client.PropertyChanged -= ClientOnPropertyChanged;
+            client.PartyHeal.PropertyChanged -= PartyHealOnPropertyChanged;
+        }
+
+        _clients.Clear();
+        foreach (var client in clients)
+        {
+            _clients.Add(client);
+            client.PropertyChanged += ClientOnPropertyChanged;
+            client.PartyHeal.PropertyChanged += PartyHealOnPropertyChanged;
+        }
+
         RebuildPartyMembers();
     }
 

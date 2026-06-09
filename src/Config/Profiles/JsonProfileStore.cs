@@ -51,8 +51,31 @@ public sealed class JsonProfileStore : IProfileStore
         Directory.CreateDirectory(ProfilesDirectory);
         EnsureMinimumClients(profile);
         var path = GetPath(profile.Name);
-        await using var stream = File.Create(path);
-        await JsonSerializer.SerializeAsync(stream, profile, SerializerOptions, cancellationToken).ConfigureAwait(false);
+        var tempPath = $"{path}.{Guid.NewGuid():N}.tmp";
+        var backupPath = $"{path}.bak";
+
+        try
+        {
+            await using (var stream = File.Create(tempPath))
+            {
+                await JsonSerializer.SerializeAsync(stream, profile, SerializerOptions, cancellationToken).ConfigureAwait(false);
+                await stream.FlushAsync(cancellationToken).ConfigureAwait(false);
+            }
+
+            if (File.Exists(path))
+            {
+                File.Copy(path, backupPath, overwrite: true);
+            }
+
+            File.Move(tempPath, path, overwrite: true);
+        }
+        finally
+        {
+            if (File.Exists(tempPath))
+            {
+                File.Delete(tempPath);
+            }
+        }
     }
 
     private string GetPath(string profileName)
@@ -84,9 +107,11 @@ public sealed class JsonProfileStore : IProfileStore
             client.PartyHeal ??= new PartyHealSettings();
             client.PartyBuff ??= new PartyBuffSettings();
             client.CaptchaGuard ??= CaptchaGuardSettings.CreateDefault();
+            client.Alerts ??= ClientAlertSettings.CreateDefault();
             client.PartyHeal.Target = client.Target;
             client.PartyBuff.Target = client.Target;
             EnsureCaptchaGuard(client.CaptchaGuard);
+            EnsureAlerts(client.Alerts);
 
             if (client.MacroSlots.Count == 0)
             {
@@ -141,13 +166,19 @@ public sealed class JsonProfileStore : IProfileStore
 
         settings.TargetRefreshIntervalMs = Math.Max(100, settings.TargetRefreshIntervalMs);
         settings.AttackTickMs = Math.Max(50, settings.AttackTickMs);
+        settings.TargetAcquireBurstCount = Math.Clamp(settings.TargetAcquireBurstCount <= 0 ? 1 : settings.TargetAcquireBurstCount, 1, 5);
+        settings.TargetAcquireBurstDelayMs = Math.Clamp(settings.TargetAcquireBurstDelayMs <= 0 ? 60 : settings.TargetAcquireBurstDelayMs, 20, 500);
+        settings.BasicAttackBurstCount = Math.Clamp(settings.BasicAttackBurstCount <= 0 ? 1 : settings.BasicAttackBurstCount, 1, 8);
+        settings.BasicAttackBurstDelayMs = Math.Clamp(settings.BasicAttackBurstDelayMs <= 0 ? 35 : settings.BasicAttackBurstDelayMs, 20, 500);
         settings.BasicAttackRandomJitterMs = Math.Max(0, settings.BasicAttackRandomJitterMs);
+        settings.SkillGlobalDelayMs = Math.Clamp(settings.SkillGlobalDelayMs <= 0 ? 120 : settings.SkillGlobalDelayMs, 0, 3000);
         settings.OcrIntervalMs = Math.Max(100, settings.OcrIntervalMs);
         if (settings.TargetNameArea.IsEmpty)
         {
             settings.TargetNameArea = new ClientRect(300, 80, 220, 28);
         }
         settings.TargetMobs ??= [];
+        settings.Skills ??= [];
 
         if (settings.Skills.Count == 0)
         {
@@ -182,6 +213,12 @@ public sealed class JsonProfileStore : IProfileStore
         {
             settings.Keywords = CaptchaGuardSettings.CreateDefault().Keywords;
         }
+    }
+
+    private static void EnsureAlerts(ClientAlertSettings settings)
+    {
+        settings.CriticalHpPercent = Math.Clamp(settings.CriticalHpPercent <= 0 ? 25 : settings.CriticalHpPercent, 1, 99);
+        settings.RepeatIntervalMs = Math.Clamp(settings.RepeatIntervalMs <= 0 ? 5000 : settings.RepeatIntervalMs, 1000, 60000);
     }
 
     private static bool NeedsHealMigration(PartyHealSettings settings)

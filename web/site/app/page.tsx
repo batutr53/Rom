@@ -45,11 +45,16 @@ const plans = [
 ];
 
 const productFeatures = [
-  { icon: <Zap />, title: "Auto Attack", text: "Hedef yenileme, temel saldiri, skill cooldown ve secim gecikmesi gibi akislar tek profilden yonetilir." },
+  { icon: <Zap />, title: "Smart Z / Smart R", text: "Hedef yenileme ve temel saldiri icin tekrar sayisi, ara gecikme, jitter ve skill sonrasi R akislarini tek profilden yonetir." },
+  { icon: <Sparkles />, title: "Class Presets", text: "Warrior combo, rogue archer 3-5, rogue assassin, priest support ve mage farm presetleriyle hizli kurulum yapilir." },
+  { icon: <Layers3 />, title: "Combo Builder", text: "Skill listesi cooldown, cast, oncelik, sira degistirme ve silme kontrolleriyle client bazli duzenlenir." },
   { icon: <Cpu />, title: "HP / MP Guard", text: "Secilen bar alanlarini okuyarak can ve mana icin hizli, kontrollu ve tekrar edilebilir aksiyonlar tetikler." },
   { icon: <Sparkles />, title: "Party Heal & Buff", text: "Parti uyeleri icin heal, buff ve AC dongulerini ayri modullerle duzenli takip eder." },
   { icon: <Layers3 />, title: "Client Yonetimi", text: "Varsayilan olarak 3 Client kullanilir. 30 gunluk paket aktifken sinirsiz Client eklenebilir." },
   { icon: <MonitorUp />, title: "Izleme Paneli", text: "Client durumlari, HP/MP okumalari ve parti heal hedefleri tek ekranda izlenir." },
+  { icon: <ShieldCheck />, title: "Mekanik Guard & Alarm", text: "Belirlenen ekran sinyallerinde makroyu durdurur, hedef pencereyi one getirir ve istege bagli sesli alarm verir." },
+  { icon: <Layers3 />, title: "Profil Import / Export", text: "Hazir profiller dosya olarak disa aktarilir, baska kurulumlara veya yeni client setlerine kolayca ice aktarilir." },
+  { icon: <Clock />, title: "Launcher / Updater", text: "Local launcher surum manifestini kontrol eder, yeni paketleri staging alanina indirir ve servisleri tek komutla ayaga kaldirir." },
   { icon: <UserRound />, title: "Hesap Sekmesi", text: "Plan, kalan sure, bitis tarihi, cihaz bilgisi, key ile sure uzatma ve cikis islemleri uygulama icindedir." },
   { icon: <ShieldCheck />, title: "Cihaz Bagli Lisans", text: "Trial, paid key, cihaz eslestirme, heartbeat ve oturum kontrolleri lisans sunucusu tarafinda yonetilir." },
   { icon: <KeyRound />, title: "Sure Uzatma", text: "Yeni key hesaba eklenir ve lisans suresi uzar. 7/15 gunluk keyler sinirsiz Client yetkisini uzatmaz." }
@@ -63,7 +68,7 @@ const jsonLd = {
   operatingSystem: "Windows",
   url: siteUrl,
   image: `${siteUrl}/babemacro-hero.png`,
-  description: "BabeMacro, HP/MP takibi, auto attack, party heal, party buff, Client yonetimi ve lisans korumali Windows macro otomasyonu sunar.",
+  description: "BabeMacro, Smart Z/R, class presets, combo builder, HP/MP takibi, party heal, party buff, Client yonetimi ve lisans korumali Windows macro otomasyonu sunar.",
   offers: plans.map((plan) => ({
     "@type": "Offer",
     name: `BabeMacro ${plan.name}`,
@@ -91,7 +96,7 @@ export default function Home() {
           <div className="hero-content">
             <p className="eyebrow">Lisansli Windows macro yazilimi</p>
             <h1>BabeMacro</h1>
-            <p className="lead">MMORPG oyunculari icin HP/MP takibi, auto attack, party heal, party buff, Client yonetimi ve lisansli sure uzatma akislarini tek bir stabil Windows uygulamasinda yonetin.</p>
+            <p className="lead">MMORPG oyunculari icin Smart Z/R, class presets, combo builder, HP/MP takibi, party heal, party buff, Client yonetimi ve lisansli sure uzatma akislarini tek bir stabil Windows uygulamasinda yonetin.</p>
             <div className="hero-actions">
               <a className="primary" href="#pricing">Paketleri gor</a>
               <a className="secondary" href="#features">Ozellikleri incele</a>
@@ -99,8 +104,9 @@ export default function Home() {
             <div className="trust-row">
               <span><ShieldCheck size={16} /> Cihaz bagli lisans</span>
               <span><Clock size={16} /> 3 gun trial</span>
-              <span><KeyRound size={16} /> Key ile sure uzatma</span>
-              <span><Layers3 size={16} /> 30 gunde sinirsiz Client</span>
+            <span><KeyRound size={16} /> Key ile sure uzatma</span>
+            <span><Zap size={16} /> Smart Z/R presetleri</span>
+            <span><Layers3 size={16} /> 30 gunde sinirsiz Client</span>
             </div>
           </div>
         </section>
@@ -109,7 +115,7 @@ export default function Home() {
           <div className="section-heading">
             <p className="eyebrow">Kontrol paneli</p>
             <h2>Makro akislari icin net ve hizli yonetim</h2>
-            <p>BabeMacro, tek pencerede coklu Client ayari, hedef pencere secimi, bar okuma, skill donguleri, parti destek modulleri ve lisans durumunu bir araya getirir.</p>
+            <p>BabeMacro, tek pencerede coklu Client ayari, hedef pencere secimi, bar okuma, skill donguleri, class presetleri, parti destek modulleri ve lisans durumunu bir araya getirir.</p>
           </div>
           <div className="feature-grid">
             {productFeatures.map((feature) => (
@@ -192,7 +198,7 @@ export default function Home() {
             </article>
             <article>
               <h3>Hangi ozellikler var?</h3>
-              <p>Auto attack, HP/MP takip, party heal, party buff, profil kaydetme, ayar kopyalama, izleme paneli ve lisansli oturum yonetimi bulunur.</p>
+              <p>Smart Z/R, class presets, combo builder, auto attack, HP/MP takip, party heal, party buff, mekanik guard, profil kaydetme, ayar kopyalama, izleme paneli ve lisansli oturum yonetimi bulunur.</p>
             </article>
           </div>
         </section>

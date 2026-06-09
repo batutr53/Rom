@@ -9,7 +9,7 @@ export const metadata: Metadata = {
     default: "BabeMacro | MMORPG Macro, Lisans ve Sinirsiz Client Paketi",
     template: "%s | BabeMacro"
   },
-  description: "BabeMacro; HP/MP takibi, auto attack, party heal, party buff, Client yonetimi, 3 gun deneme, 7/15/30 gun lisans paketleri ve 30 gunluk sinirsiz Client destegi sunan Windows macro yazilimidir.",
+  description: "BabeMacro; Smart Z/R, class presets, combo builder, profil import/export, launcher updater, HP/MP takibi, party heal, party buff, Client yonetimi, 3 gun deneme, 7/15/30 gun lisans paketleri ve 30 gunluk sinirsiz Client destegi sunan Windows macro yazilimidir.",
   keywords: [
     "BabeMacro",
     "Windows macro yazilimi",
@@ -17,6 +17,11 @@ export const metadata: Metadata = {
     "MMORPG macro",
     "HP MP macro",
     "auto attack macro",
+    "smart z r macro",
+    "class preset macro",
+    "combo builder macro",
+    "macro profil import export",
+    "macro updater launcher",
     "party heal macro",
     "party buff macro",
     "lisansli macro",
@@ -28,7 +33,7 @@ export const metadata: Metadata = {
   },
   openGraph: {
     title: "BabeMacro",
-    description: "HP/MP, auto attack, party heal, party buff, 3 Client standart kullanim ve 30 gunluk pakette sinirsiz Client destekli lisansli Windows macro yazilimi.",
+    description: "Smart Z/R, class presets, combo builder, HP/MP, party heal, party buff, 3 Client standart kullanim ve 30 gunluk pakette sinirsiz Client destekli lisansli Windows macro yazilimi.",
     url: siteUrl,
     siteName: "BabeMacro",
     locale: "tr_TR",
@@ -45,7 +50,7 @@ export const metadata: Metadata = {
   twitter: {
     card: "summary_large_image",
     title: "BabeMacro",
-    description: "7/15/30 gun lisans paketleri, 3 gun trial ve 30 gunluk pakette sinirsiz Client destekli Windows macro yazilimi.",
+    description: "Smart Z/R, class presets, combo builder, 7/15/30 gun lisans paketleri, 3 gun trial ve 30 gunluk pakette sinirsiz Client destekli Windows macro yazilimi.",
     images: ["/babemacro-hero.png"]
   },
   icons: {

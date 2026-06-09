@@ -25,23 +25,12 @@ public sealed class AdminLicensesController : ApiControllerBase
     [HttpGet("licenses")]
     public async Task<IActionResult> Licenses(CancellationToken cancellationToken)
     {
-        var items = await _db.Licenses
+        var licenses = await _db.Licenses
             .OrderByDescending(x => x.CreatedAtUtc)
             .Take(500)
-            .Select(x => new
-            {
-                x.Id,
-                x.UserId,
-                x.LicenseType,
-                x.Plan,
-                x.Status,
-                x.StartsAtUtc,
-                x.ExpiresAtUtc,
-                x.UnlimitedClientsUntilUtc,
-                x.MaxDevices
-            })
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
+        var items = licenses.Select(ToAdminLicenseListItem).ToList();
         return Ok(items);
     }
 
@@ -49,6 +38,12 @@ public sealed class AdminLicensesController : ApiControllerBase
     public async Task<IActionResult> RevokeLicense(Guid id, RevokeLicenseRequest request, CancellationToken cancellationToken)
     {
         return ToActionResult(await _licenses.RevokeLicenseAsync(id, request.Reason, GetCurrentUserId() ?? Guid.Empty, cancellationToken).ConfigureAwait(false));
+    }
+
+    [HttpPost("licenses/{id:guid}/extend")]
+    public async Task<IActionResult> ExtendLicense(Guid id, ExtendLicenseRequest request, CancellationToken cancellationToken)
+    {
+        return ToActionResult(await _licenses.ExtendLicenseAsync(id, request, GetCurrentUserId() ?? Guid.Empty, cancellationToken).ConfigureAwait(false));
     }
 
     [HttpPost("licenses/{id:guid}/reset-device")]
@@ -67,6 +62,110 @@ public sealed class AdminLicensesController : ApiControllerBase
     public async Task<IActionResult> AuditLogs(CancellationToken cancellationToken)
     {
         return Ok(await _audit.ListAsync(cancellationToken).ConfigureAwait(false));
+    }
+
+    [HttpGet("users")]
+    public async Task<IActionResult> Users(CancellationToken cancellationToken)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var users = await _db.Users
+            .OrderByDescending(x => x.CreatedAtUtc)
+            .Take(500)
+            .Select(x => new AdminUserListItem(
+                x.Id,
+                x.Email ?? string.Empty,
+                x.IsBlocked,
+                x.CreatedAtUtc,
+                x.LastLoginAtUtc,
+                _db.Licenses.Count(license => license.UserId == x.Id && license.Status == MacroLicense.Domain.Enums.LicenseStatus.Active && license.ExpiresAtUtc > now),
+                _db.Licenses
+                    .Where(license => license.UserId == x.Id)
+                    .OrderByDescending(license => license.ExpiresAtUtc)
+                    .Select(license => (DateTimeOffset?)license.ExpiresAtUtc)
+                    .FirstOrDefault()))
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        return Ok(users);
+    }
+
+    [HttpGet("users/{id:guid}")]
+    public async Task<IActionResult> UserDetail(Guid id, CancellationToken cancellationToken)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var user = await _db.Users
+            .Where(x => x.Id == id)
+            .Select(x => new AdminUserListItem(
+                x.Id,
+                x.Email ?? string.Empty,
+                x.IsBlocked,
+                x.CreatedAtUtc,
+                x.LastLoginAtUtc,
+                _db.Licenses.Count(license => license.UserId == x.Id && license.Status == MacroLicense.Domain.Enums.LicenseStatus.Active && license.ExpiresAtUtc > now),
+                _db.Licenses
+                    .Where(license => license.UserId == x.Id)
+                    .OrderByDescending(license => license.ExpiresAtUtc)
+                    .Select(license => (DateTimeOffset?)license.ExpiresAtUtc)
+                    .FirstOrDefault()))
+            .FirstOrDefaultAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        if (user is null)
+        {
+            return NotFound(new ApiErrorResponse("NotFound", "User was not found."));
+        }
+
+        var licenseEntities = await _db.Licenses
+            .Where(x => x.UserId == id)
+            .OrderByDescending(x => x.ExpiresAtUtc)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+        var licenses = licenseEntities.Select(ToAdminLicenseListItem).ToList();
+
+        var licenseIds = licenses.Select(x => x.Id).ToArray();
+        var deviceIds = await _db.LicenseActivations
+            .Where(x => licenseIds.Contains(x.LicenseId))
+            .Select(x => x.DeviceId)
+            .Distinct()
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        var devices = await _db.Devices
+            .Where(x => deviceIds.Contains(x.Id))
+            .OrderByDescending(x => x.LastSeenAtUtc)
+            .Select(x => new AdminDeviceListItem(
+                x.Id,
+                x.DeviceName,
+                x.OsVersion,
+                x.AppVersion,
+                x.DeviceFingerprintHash,
+                x.IsBlocked,
+                x.BlockReason,
+                x.FirstSeenAtUtc,
+                x.LastSeenAtUtc))
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        var auditEntities = await _db.AuditLogs
+            .Where(x => x.UserId == id || licenseIds.Contains(x.LicenseId ?? Guid.Empty))
+            .OrderByDescending(x => x.CreatedAtUtc)
+            .Take(100)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        var auditLogs = auditEntities
+            .Select(x => new AuditLogListItem(
+                x.Id,
+                x.UserId,
+                x.DeviceId,
+                x.LicenseId,
+                x.EventType,
+                x.Severity.ToString(),
+                x.Message,
+                x.CreatedAtUtc))
+            .ToList();
+
+        return Ok(new AdminUserDetailResponse(user, licenses, devices, auditLogs));
     }
 
     [HttpGet("trial-claims")]
@@ -90,5 +189,22 @@ public sealed class AdminLicensesController : ApiControllerBase
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
         return Ok(claims);
+    }
+
+    private static AdminLicenseListItem ToAdminLicenseListItem(MacroLicense.Domain.Entities.License license)
+    {
+        return new AdminLicenseListItem(
+            license.Id,
+            license.UserId,
+            Enum.Parse<MacroLicense.Contracts.SharedEnums.LicensePlan>(license.Plan.ToString()),
+            license.LicenseType.ToString(),
+            license.Status.ToString(),
+            license.StartsAtUtc,
+            license.ExpiresAtUtc,
+            license.UnlimitedClientsUntilUtc,
+            license.MaxDevices,
+            license.CreatedAtUtc,
+            license.RevokedAtUtc,
+            license.RevokeReason);
     }
 }

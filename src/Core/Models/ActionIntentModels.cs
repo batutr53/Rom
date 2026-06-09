@@ -36,6 +36,7 @@ public sealed class ActionIntent
 public sealed class AutoAttackSettings
 {
     public bool IsEnabled { get; set; }
+    public AutoAttackPreset Preset { get; set; } = AutoAttackPreset.Custom;
     public AutoAttackExecutionMode ExecutionMode { get; set; } = AutoAttackExecutionMode.Combo;
     public bool IsTargetAcquireEnabled { get; set; } = true;
     public bool IsOcrEnabled { get; set; }
@@ -44,13 +45,37 @@ public sealed class AutoAttackSettings
     public string TargetAcquireKey { get; set; } = "Z";
     public string BasicAttackKey { get; set; } = "R";
     public int TargetRefreshIntervalMs { get; set; } = 1500;
+    public int TargetAcquireBurstCount { get; set; } = 1;
+    public int TargetAcquireBurstDelayMs { get; set; } = 60;
     public int AttackTickMs { get; set; } = 100;
+    public int BasicAttackBurstCount { get; set; } = 1;
+    public int BasicAttackBurstDelayMs { get; set; } = 35;
     public int BasicAttackRandomJitterMs { get; set; }
+    public bool SendBasicAttackAfterSkill { get; set; }
+    public int SkillGlobalDelayMs { get; set; } = 120;
     public List<AttackSkillSettings> Skills { get; set; } = [];
     public List<TargetMobSettings> TargetMobs { get; set; } = [];
 
     [JsonIgnore]
     public DateTimeOffset? BasicAttackNextDueAt { get; set; }
+}
+
+public enum AutoAttackPreset
+{
+    Custom,
+    WarriorCombo,
+    WarriorFarm,
+    WarriorPk,
+    RogueArcher,
+    RogueArcherFarm,
+    RogueArcherPk,
+    RogueAssassin,
+    RogueAssassinPk,
+    PriestSupport,
+    PriestDebuff,
+    MageFarm,
+    MageBoss,
+    LowCpuFarm
 }
 
 public enum AutoAttackExecutionMode

@@ -124,6 +124,7 @@ app.UseRateLimiter();
 app.UseCors("WebClients");
 app.UseAuthentication();
 app.UseAuthorization();
+app.MapGet("/health", () => Results.Ok(new { status = "ok", service = "BabeMacro License API" }));
 app.MapControllers();
 
 app.Run();

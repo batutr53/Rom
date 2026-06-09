@@ -3,6 +3,8 @@ namespace BabeMacro.Core.Models;
 public sealed class AppProfile
 {
     public string Name { get; set; } = "Default";
+    public string GameModuleId { get; set; } = "rise-online-mobile";
+    public string GameModuleName { get; set; } = "Rise Online Mobile";
     public bool DebugEnabled { get; set; }
     public List<ClientProfile> Clients { get; set; } = Enumerable.Range(1, 3)
         .Select(ClientProfile.CreateDefault)
@@ -28,6 +30,7 @@ public sealed class ClientProfile
     public PartyHealSettings PartyHeal { get; set; } = new();
     public PartyBuffSettings PartyBuff { get; set; } = new();
     public CaptchaGuardSettings CaptchaGuard { get; set; } = CaptchaGuardSettings.CreateDefault();
+    public ClientAlertSettings Alerts { get; set; } = ClientAlertSettings.CreateDefault();
     public ClientRuntimeStats Stats { get; set; } = new();
 
     public static ClientProfile CreateDefault(int index)
@@ -49,7 +52,8 @@ public sealed class ClientProfile
                 new ClickSlotSettings { Name = "Extra3", PeriodMs = 2500 }
             ],
             PartyHeal = new PartyHealSettings { Target = target },
-            PartyBuff = new PartyBuffSettings { Target = target }
+            PartyBuff = new PartyBuffSettings { Target = target },
+            Alerts = ClientAlertSettings.CreateDefault()
         };
     }
 
@@ -75,6 +79,16 @@ public sealed class CaptchaGuardSettings
     public string Keywords { get; set; } = "uyari;mekanik;gorev;islem;sonuc;cevap;kod;code;input;confirm";
 
     public static CaptchaGuardSettings CreateDefault() => new();
+}
+
+public sealed class ClientAlertSettings
+{
+    public bool BeepOnGuard { get; set; } = true;
+    public bool BeepOnCriticalHp { get; set; }
+    public int CriticalHpPercent { get; set; } = 25;
+    public int RepeatIntervalMs { get; set; } = 5000;
+
+    public static ClientAlertSettings CreateDefault() => new();
 }
 
 public sealed class WindowTargetSnapshot
@@ -166,6 +180,10 @@ public sealed class ClientRuntimeStats
     public RgbColor LastSampleColor { get; set; }
     public string LastTargetName { get; set; } = string.Empty;
     public DateTimeOffset LastInputAt { get; set; }
+    public string LastInputText { get; set; } = string.Empty;
+    public int LastLoopMs { get; set; }
+    public int ConsecutiveTargetMisses { get; set; }
+    public string LastError { get; set; } = string.Empty;
     public string LastMessage { get; set; } = "Bosta";
     public bool CaptchaDetected { get; set; }
     public string LastCaptchaText { get; set; } = string.Empty;

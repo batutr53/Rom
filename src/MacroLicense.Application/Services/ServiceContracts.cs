@@ -48,6 +48,7 @@ public interface ILicenseKeyAdminService
 public interface IAdminLicenseService
 {
     Task<Result> RevokeLicenseAsync(Guid id, string reason, Guid adminUserId, CancellationToken cancellationToken);
+    Task<Result> ExtendLicenseAsync(Guid id, ExtendLicenseRequest request, Guid adminUserId, CancellationToken cancellationToken);
     Task<Result> ResetDeviceAsync(Guid id, string reason, Guid adminUserId, CancellationToken cancellationToken);
     Task<Result> BlockDeviceAsync(Guid deviceId, string reason, Guid adminUserId, CancellationToken cancellationToken);
 }

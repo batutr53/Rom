@@ -2,10 +2,10 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Ayarlari Kopyala"
-        Width="360"
-        Height="430"
+        Width="460"
+        Height="560"
         MinWidth="340"
-        MinHeight="360"
+        MinHeight="480"
         WindowStartupLocation="CenterOwner"
         ResizeMode="NoResize">
     <DockPanel Margin="10" LastChildFill="True">
@@ -17,6 +17,19 @@
                 Margin="0,0,0,8">
             <TextBlock Text="{Binding SourceText}" Foreground="{StaticResource TextBrush}" TextWrapping="Wrap" />
         </Border>
+
+        <GroupBox DockPanel.Dock="Top" Header="Kopyalanacak Ayarlar" Margin="0,0,0,8">
+            <UniformGrid Columns="2">
+                <CheckBox Content="Performans" IsChecked="{Binding Options.CopyPerformance}" Margin="4,3" />
+                <CheckBox Content="HP / MP" IsChecked="{Binding Options.CopyBars}" Margin="4,3" />
+                <CheckBox Content="Oto Atak / Combo" IsChecked="{Binding Options.CopyAutoAttack}" Margin="4,3" />
+                <CheckBox Content="Makro Slotlari" IsChecked="{Binding Options.CopyMacros}" Margin="4,3" />
+                <CheckBox Content="Konum Tiklamalari" IsChecked="{Binding Options.CopyClicks}" Margin="4,3" />
+                <CheckBox Content="Parti Heal / Buff" IsChecked="{Binding Options.CopyParty}" Margin="4,3" />
+                <CheckBox Content="Mekanik Guard" IsChecked="{Binding Options.CopyGuard}" Margin="4,3" />
+                <CheckBox Content="Uyarilar" IsChecked="{Binding Options.CopyAlerts}" Margin="4,3" />
+            </UniformGrid>
+        </GroupBox>
 
         <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
             <Button Content="Tumunu Sec" Click="SelectAllClick" MinWidth="78" />

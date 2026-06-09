@@ -1,0 +1,10 @@
+{
+  "version": "1.0.0",
+  "channel": "local",
+  "packageUrl": "",
+  "sha256": "",
+  "notes": [
+    "Local BabeMacro update manifest.",
+    "Set BABEMACRO_UPDATE_MANIFEST to an HTTPS manifest URL for production checks."
+  ]
+}

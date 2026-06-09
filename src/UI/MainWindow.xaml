@@ -7,9 +7,9 @@
         mc:Ignorable="d"
         Title="BabeMacro"
         Height="890"
-        Width="1180"
+        Width="1320"
         MinHeight="710"
-        MinWidth="1040"
+        MinWidth="1180"
         Icon="Assets/babemacro.ico">
     <Window.Resources>
         <vm:EnumDisplayConverter x:Key="EnumDisplayConverter" />
@@ -84,22 +84,43 @@
                            Height="26"
                            Stretch="Uniform"
                            Margin="0,0,8,0" />
-                    <TextBlock Text="BabeMacro"
-                               VerticalAlignment="Center"
-                               FontWeight="SemiBold"
-                               Foreground="{StaticResource TextBrush}" />
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="BabeMacro"
+                                   FontWeight="SemiBold"
+                                   Foreground="{StaticResource TextBrush}" />
+                        <TextBlock Text="{Binding ModuleName}"
+                                   FontSize="11"
+                                   Foreground="{StaticResource AccentBrush}" />
+                    </StackPanel>
                 </StackPanel>
                 <TextBlock Grid.Column="1" Text="Profil" VerticalAlignment="Center" Foreground="{StaticResource MutedTextBrush}" Margin="0,0,8,0" />
                 <TextBox Grid.Column="2" Text="{Binding ProfileName, UpdateSourceTrigger=PropertyChanged}" />
-                <StackPanel Grid.Column="4" Orientation="Horizontal" HorizontalAlignment="Right">
+                <WrapPanel Grid.Column="4" Orientation="Horizontal" HorizontalAlignment="Right">
                     <CheckBox Content="Hata Ayikla" IsChecked="{Binding DebugEnabled}" VerticalAlignment="Center" Margin="0,0,12,0" />
+                    <TextBlock Text="Input" VerticalAlignment="Center" Foreground="{StaticResource MutedTextBrush}" Margin="0,0,6,0" />
+                    <ComboBox Width="138"
+                              ItemsSource="{Binding InputModes}"
+                              SelectedItem="{Binding SelectedInputMode}"
+                              Margin="0,0,8,0">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Converter={StaticResource EnumDisplayConverter}}" />
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
                     <TextBlock Text="{Binding ClientEntitlementText}" VerticalAlignment="Center" Foreground="{StaticResource MutedTextBrush}" Margin="0,0,10,0" />
                     <Button Content="+ Client" Command="{Binding AddClientCommand}" ToolTip="{Binding ClientEntitlementText}" />
                     <Button Content="Pencereleri Yenile" Command="{Binding RefreshAllCommand}" />
                     <Button Content="Kaydet" Command="{Binding SaveCommand}" />
+                    <Button Content="Ice Aktar" Command="{Binding ImportProfileCommand}" />
+                    <Button Content="Disa Aktar" Command="{Binding ExportProfileCommand}" />
                     <Button Content="Tumunu Baslat" Command="{Binding StartAllCommand}" />
+                    <Button Content="Acil Durdur"
+                            Command="{Binding EmergencyStopCommand}"
+                            Background="#FF3A1525"
+                            BorderBrush="{StaticResource AccentBrush}" />
                     <Button Content="Tumunu Durdur" Command="{Binding StopAllCommand}" />
-                </StackPanel>
+                </WrapPanel>
             </Grid>
         </Border>
 
@@ -175,6 +196,24 @@
                                             <TextBlock Text="{Binding TargetTitle}" />
                                             <TextBlock Text="{Binding TargetHwnd}" Foreground="{StaticResource MutedTextBrush}" />
                                             <TextBlock Text="{Binding TargetSize}" Foreground="{StaticResource MutedTextBrush}" />
+                                            <Grid Margin="0,6,0,0">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <Grid.RowDefinitions>
+                                                    <RowDefinition Height="Auto" />
+                                                    <RowDefinition Height="Auto" />
+                                                </Grid.RowDefinitions>
+                                                <TextBlock Grid.Row="0" Grid.Column="0" Text="Son input" Foreground="{StaticResource MutedTextBrush}" Margin="0,0,6,2" />
+                                                <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding LastInputText}" TextTrimming="CharacterEllipsis" Margin="0,0,10,2" />
+                                                <TextBlock Grid.Row="0" Grid.Column="2" Text="{Binding LastInputAtText}" Foreground="{StaticResource MutedTextBrush}" Margin="0,0,10,2" />
+                                                <TextBlock Grid.Row="0" Grid.Column="3" Text="{Binding LastLoopText}" Foreground="{StaticResource AccentBrush}" Margin="0,0,0,2" />
+                                                <TextBlock Grid.Row="1" Grid.Column="0" Text="Son hata" Foreground="{StaticResource MutedTextBrush}" Margin="0,0,6,0" />
+                                                <TextBlock Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="3" Text="{Binding LastErrorText}" Foreground="{StaticResource MutedTextBrush}" TextTrimming="CharacterEllipsis" />
+                                            </Grid>
                                             <WrapPanel Margin="0,6,0,0">
                                                 <Button Content="{Binding StartStopText}" Command="{Binding StartStopCommand}" HorizontalAlignment="Left" MinWidth="80" Margin="0,0,8,0" />
                                                 <Button Content="Ayari Kopyala"
@@ -259,6 +298,138 @@
                                 </GroupBox>
 
                                 <TabControl Grid.Row="2" Grid.ColumnSpan="3" Margin="0,0,0,8">
+                                    <TabItem Header="Combo">
+                                        <Grid Margin="0" DataContext="{Binding AutoAttack}">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="1.05*" />
+                                                <ColumnDefinition Width="1.95*" />
+                                            </Grid.ColumnDefinitions>
+
+                                            <GroupBox Grid.Column="0" Header="Preset / Smart Z-R" Margin="0,0,8,0">
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <Grid.RowDefinitions>
+                                                        <RowDefinition Height="Auto" />
+                                                        <RowDefinition Height="Auto" />
+                                                        <RowDefinition Height="Auto" />
+                                                        <RowDefinition Height="Auto" />
+                                                        <RowDefinition Height="Auto" />
+                                                        <RowDefinition Height="Auto" />
+                                                    </Grid.RowDefinitions>
+
+                                                    <CheckBox Grid.Row="0" Grid.Column="0" Content="Aktif" IsChecked="{Binding IsEnabled}" Margin="0,0,12,8" />
+                                                    <ComboBox Grid.Row="0" Grid.Column="1"
+                                                              ItemsSource="{Binding Presets}"
+                                                              SelectedItem="{Binding SelectedPreset}"
+                                                              Margin="0,0,8,8">
+                                                        <ComboBox.ItemTemplate>
+                                                            <DataTemplate>
+                                                                <TextBlock Text="{Binding Converter={StaticResource EnumDisplayConverter}}" />
+                                                            </DataTemplate>
+                                                        </ComboBox.ItemTemplate>
+                                                    </ComboBox>
+                                                    <Button Grid.Row="0" Grid.Column="2" Content="Uygula" Command="{Binding ApplySelectedPresetCommand}" MinWidth="70" Margin="0,0,0,8" />
+
+                                                    <CheckBox Grid.Row="1" Grid.Column="0" Content="Hedef Sec" IsChecked="{Binding IsTargetAcquireEnabled}" Margin="0,0,12,6" />
+                                                    <StackPanel Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Orientation="Horizontal" Margin="0,0,0,6">
+                                                        <TextBlock Text="Tus" VerticalAlignment="Center" Margin="0,0,5,0" />
+                                                        <TextBox Text="{Binding TargetAcquireKey, UpdateSourceTrigger=PropertyChanged}" Width="42" MaxLength="3" HorizontalContentAlignment="Center" Margin="0,0,8,0" />
+                                                        <TextBlock Text="Dongu" VerticalAlignment="Center" Margin="0,0,5,0" />
+                                                        <TextBox Text="{Binding TargetRefreshIntervalMs, UpdateSourceTrigger=PropertyChanged}" Width="58" HorizontalContentAlignment="Center" Margin="0,0,8,0" />
+                                                        <TextBlock Text="x" VerticalAlignment="Center" Margin="0,0,5,0" />
+                                                        <TextBox Text="{Binding TargetAcquireBurstCount, UpdateSourceTrigger=PropertyChanged}" Width="34" HorizontalContentAlignment="Center" Margin="0,0,8,0" />
+                                                        <TextBlock Text="Ara" VerticalAlignment="Center" Margin="0,0,5,0" />
+                                                        <TextBox Text="{Binding TargetAcquireBurstDelayMs, UpdateSourceTrigger=PropertyChanged}" Width="52" HorizontalContentAlignment="Center" />
+                                                    </StackPanel>
+
+                                                    <TextBlock Grid.Row="2" Grid.Column="0" Text="Temel R" VerticalAlignment="Center" Margin="0,0,12,6" />
+                                                    <StackPanel Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Orientation="Horizontal" Margin="0,0,0,6">
+                                                        <TextBlock Text="Tus" VerticalAlignment="Center" Margin="0,0,5,0" />
+                                                        <TextBox Text="{Binding BasicAttackKey, UpdateSourceTrigger=PropertyChanged}" Width="42" MaxLength="3" HorizontalContentAlignment="Center" Margin="0,0,8,0" />
+                                                        <TextBlock Text="Dongu" VerticalAlignment="Center" Margin="0,0,5,0" />
+                                                        <TextBox Text="{Binding AttackTickMs, UpdateSourceTrigger=PropertyChanged}" Width="58" HorizontalContentAlignment="Center" Margin="0,0,8,0" />
+                                                        <TextBlock Text="x" VerticalAlignment="Center" Margin="0,0,5,0" />
+                                                        <TextBox Text="{Binding BasicAttackBurstCount, UpdateSourceTrigger=PropertyChanged}" Width="34" HorizontalContentAlignment="Center" Margin="0,0,8,0" />
+                                                        <TextBlock Text="Ara" VerticalAlignment="Center" Margin="0,0,5,0" />
+                                                        <TextBox Text="{Binding BasicAttackBurstDelayMs, UpdateSourceTrigger=PropertyChanged}" Width="52" HorizontalContentAlignment="Center" />
+                                                    </StackPanel>
+
+                                                    <CheckBox Grid.Row="3" Grid.Column="0" Grid.ColumnSpan="2" Content="Skill sonrasi R gonder" IsChecked="{Binding SendBasicAttackAfterSkill}" Margin="0,2,12,6" />
+                                                    <StackPanel Grid.Row="3" Grid.Column="2" Orientation="Horizontal" Margin="0,2,0,6">
+                                                        <TextBlock Text="Skill bek" VerticalAlignment="Center" Margin="0,0,5,0" />
+                                                        <TextBox Text="{Binding SkillGlobalDelayMs, UpdateSourceTrigger=PropertyChanged}" Width="58" HorizontalContentAlignment="Center" />
+                                                    </StackPanel>
+
+                                                    <RadioButton Grid.Row="4" Grid.Column="0" Content="Sirali" IsChecked="{Binding IsSequentialMode}" GroupName="ComboTabMode" Margin="0,3,10,6" />
+                                                    <RadioButton Grid.Row="4" Grid.Column="1" Content="Combo" IsChecked="{Binding IsComboMode}" GroupName="ComboTabMode" Margin="0,3,0,6" />
+                                                    <TextBlock Grid.Row="5" Grid.Column="0" Grid.ColumnSpan="3"
+                                                               Text="{Binding BasicAttackRemainingText}"
+                                                               Foreground="{StaticResource MutedTextBrush}"
+                                                               TextWrapping="Wrap" />
+                                                </Grid>
+                                            </GroupBox>
+
+                                            <GroupBox Grid.Column="1" Header="Combo Builder">
+                                                <DockPanel>
+                                                    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,5">
+                                                        <Button Content="Skill Ekle" Command="{Binding AddSkillCommand}" MinWidth="80" Margin="0,0,8,0" />
+                                                        <TextBlock Text="Sira, cooldown, cast ve oncelik client bazli calisir."
+                                                                   Foreground="{StaticResource MutedTextBrush}"
+                                                                   VerticalAlignment="Center" />
+                                                    </StackPanel>
+                                                    <DataGrid ItemsSource="{Binding Skills}" AutoGenerateColumns="False" CanUserAddRows="False" HeadersVisibility="Column">
+                                                        <DataGrid.Columns>
+                                                            <DataGridCheckBoxColumn Header="A" Binding="{Binding IsEnabled}" Width="32" />
+                                                            <DataGridTextColumn Header="Ad" Binding="{Binding Name}" Width="*" />
+                                                            <DataGridTextColumn Header="Tus" Binding="{Binding Key}" Width="48" />
+                                                            <DataGridTextColumn Header="CD" Binding="{Binding CooldownMs}" Width="58" />
+                                                            <DataGridTextColumn Header="Cast" Binding="{Binding CastMs}" Width="58" />
+                                                            <DataGridTextColumn Header="Sap" Binding="{Binding RandomJitterMs}" Width="50" />
+                                                            <DataGridTextColumn Header="Kalan" Binding="{Binding RemainingText}" Width="64" IsReadOnly="True" />
+                                                            <DataGridTextColumn Header="Onc" Binding="{Binding Priority}" Width="48" />
+                                                            <DataGridTemplateColumn Header="Sira" Width="74">
+                                                                <DataGridTemplateColumn.CellTemplate>
+                                                                    <DataTemplate>
+                                                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                                                            <Button Content="Up"
+                                                                                    Command="{Binding DataContext.MoveSkillUpCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                                                    CommandParameter="{Binding}"
+                                                                                    Padding="4,0"
+                                                                                    MinWidth="30"
+                                                                                    Margin="0,0,4,0" />
+                                                                            <Button Content="Dn"
+                                                                                    Command="{Binding DataContext.MoveSkillDownCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                                                    CommandParameter="{Binding}"
+                                                                                    Padding="4,0"
+                                                                                    MinWidth="30"
+                                                                                    Margin="0" />
+                                                                        </StackPanel>
+                                                                    </DataTemplate>
+                                                                </DataGridTemplateColumn.CellTemplate>
+                                                            </DataGridTemplateColumn>
+                                                            <DataGridTemplateColumn Header="Sil" Width="44">
+                                                                <DataGridTemplateColumn.CellTemplate>
+                                                                    <DataTemplate>
+                                                                        <Button Content="Sil"
+                                                                                Command="{Binding DataContext.RemoveSkillCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                                                CommandParameter="{Binding}"
+                                                                                Padding="4,0"
+                                                                                MinWidth="34"
+                                                                                Margin="0" />
+                                                                    </DataTemplate>
+                                                                </DataGridTemplateColumn.CellTemplate>
+                                                            </DataGridTemplateColumn>
+                                                        </DataGrid.Columns>
+                                                    </DataGrid>
+                                                </DockPanel>
+                                            </GroupBox>
+                                        </Grid>
+                                    </TabItem>
+
                                     <TabItem Header="Main">
                                         <Grid Margin="0">
                                             <Grid.ColumnDefinitions>
@@ -278,30 +449,69 @@
                                                             <ColumnDefinition Width="Auto" />
                                                             <ColumnDefinition Width="*" />
                                                         </Grid.ColumnDefinitions>
-                                                        <Grid.RowDefinitions>
-                                                            <RowDefinition Height="Auto" />
-                                                            <RowDefinition Height="Auto" />
-                                                            <RowDefinition Height="Auto" />
-                                                        </Grid.RowDefinitions>
+                                                         <Grid.RowDefinitions>
+                                                             <RowDefinition Height="Auto" />
+                                                             <RowDefinition Height="Auto" />
+                                                             <RowDefinition Height="Auto" />
+                                                             <RowDefinition Height="Auto" />
+                                                         </Grid.RowDefinitions>
 
-                                                        <CheckBox Grid.Row="0" Grid.Column="0" Content="Aktif" IsChecked="{Binding IsEnabled}" VerticalAlignment="Center" Margin="0,0,8,0" />
-                                                        <CheckBox Grid.Row="1" Grid.Column="0" Content="Hedef Sec" IsChecked="{Binding IsTargetAcquireEnabled}" VerticalAlignment="Center" Margin="0,6,8,0" />
-                                                        <TextBlock Grid.Row="1" Grid.Column="1" Text="Tus" VerticalAlignment="Center" Margin="0,6,4,0" />
-                                                        <TextBox Grid.Row="1" Grid.Column="2" Text="{Binding TargetAcquireKey, UpdateSourceTrigger=PropertyChanged}" Width="42" Margin="0,6,8,0" MaxLength="3" HorizontalContentAlignment="Center" />
-                                                        <TextBlock Grid.Row="1" Grid.Column="3" Text="Ms" VerticalAlignment="Center" Margin="0,6,4,0" />
-                                                        <TextBox Grid.Row="1" Grid.Column="4" Text="{Binding TargetRefreshIntervalMs, UpdateSourceTrigger=PropertyChanged}" Width="54" Margin="0,6,0,0" HorizontalContentAlignment="Center" />
+                                                         <CheckBox Grid.Row="0" Grid.Column="0" Content="Aktif" IsChecked="{Binding IsEnabled}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                                         <TextBlock Grid.Row="0" Grid.Column="1" Text="Preset" VerticalAlignment="Center" Margin="0,0,4,0" />
+                                                         <ComboBox Grid.Row="0" Grid.Column="2" Grid.ColumnSpan="2"
+                                                                   ItemsSource="{Binding Presets}"
+                                                                   SelectedItem="{Binding SelectedPreset}"
+                                                                   MinWidth="112"
+                                                                   Margin="0,0,8,0">
+                                                             <ComboBox.ItemTemplate>
+                                                                 <DataTemplate>
+                                                                     <TextBlock Text="{Binding Converter={StaticResource EnumDisplayConverter}}" />
+                                                                 </DataTemplate>
+                                                             </ComboBox.ItemTemplate>
+                                                         </ComboBox>
+                                                         <Button Grid.Row="0" Grid.Column="4"
+                                                                 Content="Uygula"
+                                                                 Command="{Binding ApplySelectedPresetCommand}"
+                                                                 MinWidth="58"
+                                                                 Padding="6,2" />
+                                                         <CheckBox Grid.Row="1" Grid.Column="0" Content="Hedef Sec" IsChecked="{Binding IsTargetAcquireEnabled}" VerticalAlignment="Center" Margin="0,6,8,0" />
+                                                         <TextBlock Grid.Row="1" Grid.Column="1" Text="Tus" VerticalAlignment="Center" Margin="0,6,4,0" />
+                                                         <TextBox Grid.Row="1" Grid.Column="2" Text="{Binding TargetAcquireKey, UpdateSourceTrigger=PropertyChanged}" Width="42" Margin="0,6,8,0" MaxLength="3" HorizontalContentAlignment="Center" />
+                                                         <TextBlock Grid.Row="1" Grid.Column="3" Text="Ms" VerticalAlignment="Center" Margin="0,6,4,0" />
+                                                         <TextBox Grid.Row="1" Grid.Column="4" Text="{Binding TargetRefreshIntervalMs, UpdateSourceTrigger=PropertyChanged}" Width="54" Margin="0,6,0,0" HorizontalContentAlignment="Center" />
+                                                         <StackPanel Grid.Row="1" Grid.Column="5" Orientation="Horizontal" HorizontalAlignment="Right" Margin="8,6,0,0">
+                                                             <TextBlock Text="Z x" VerticalAlignment="Center" Margin="0,0,4,0" />
+                                                             <TextBox Text="{Binding TargetAcquireBurstCount, UpdateSourceTrigger=PropertyChanged}" Width="30" HorizontalContentAlignment="Center" Margin="0,0,6,0" />
+                                                             <TextBlock Text="Ara" VerticalAlignment="Center" Margin="0,0,4,0" />
+                                                             <TextBox Text="{Binding TargetAcquireBurstDelayMs, UpdateSourceTrigger=PropertyChanged}" Width="42" HorizontalContentAlignment="Center" />
+                                                         </StackPanel>
 
-                                                        <TextBlock Grid.Row="2" Grid.Column="0" Text="Atk" VerticalAlignment="Center" Margin="0,6,4,0" />
-                                                        <TextBlock Grid.Row="2" Grid.Column="1" Text="Tus" VerticalAlignment="Center" Margin="0,6,4,0" />
-                                                        <TextBox Grid.Row="2" Grid.Column="2" Text="{Binding BasicAttackKey, UpdateSourceTrigger=PropertyChanged}" Width="42" Margin="0,6,8,0" MaxLength="3" HorizontalContentAlignment="Center" />
-                                                        <TextBlock Grid.Row="2" Grid.Column="3" Text="Ms" VerticalAlignment="Center" Margin="0,6,4,0" />
-                                                        <TextBox Grid.Row="2" Grid.Column="4" Text="{Binding AttackTickMs, UpdateSourceTrigger=PropertyChanged}" Width="54" Margin="0,6,0,0" HorizontalContentAlignment="Center" />
-                                                        <StackPanel Grid.Row="2" Grid.Column="5" Orientation="Horizontal" HorizontalAlignment="Right" Margin="8,6,0,0">
-                                                            <TextBlock Text="Sap" VerticalAlignment="Center" Margin="0,0,4,0" />
-                                                            <TextBox Text="{Binding BasicAttackRandomJitterMs, UpdateSourceTrigger=PropertyChanged}" Width="42" HorizontalContentAlignment="Center" Margin="0,0,8,0" />
-                                                            <TextBlock Text="{Binding BasicAttackRemainingText}" Foreground="{StaticResource MutedTextBrush}" VerticalAlignment="Center" MinWidth="40" />
-                                                        </StackPanel>
-                                                    </Grid>
+                                                         <TextBlock Grid.Row="2" Grid.Column="0" Text="Atk" VerticalAlignment="Center" Margin="0,6,4,0" />
+                                                         <TextBlock Grid.Row="2" Grid.Column="1" Text="Tus" VerticalAlignment="Center" Margin="0,6,4,0" />
+                                                         <TextBox Grid.Row="2" Grid.Column="2" Text="{Binding BasicAttackKey, UpdateSourceTrigger=PropertyChanged}" Width="42" Margin="0,6,8,0" MaxLength="3" HorizontalContentAlignment="Center" />
+                                                         <TextBlock Grid.Row="2" Grid.Column="3" Text="Ms" VerticalAlignment="Center" Margin="0,6,4,0" />
+                                                         <TextBox Grid.Row="2" Grid.Column="4" Text="{Binding AttackTickMs, UpdateSourceTrigger=PropertyChanged}" Width="54" Margin="0,6,0,0" HorizontalContentAlignment="Center" />
+                                                         <StackPanel Grid.Row="2" Grid.Column="5" Orientation="Horizontal" HorizontalAlignment="Right" Margin="8,6,0,0">
+                                                             <TextBlock Text="R x" VerticalAlignment="Center" Margin="0,0,4,0" />
+                                                             <TextBox Text="{Binding BasicAttackBurstCount, UpdateSourceTrigger=PropertyChanged}" Width="30" HorizontalContentAlignment="Center" Margin="0,0,6,0" />
+                                                             <TextBlock Text="Ara" VerticalAlignment="Center" Margin="0,0,4,0" />
+                                                             <TextBox Text="{Binding BasicAttackBurstDelayMs, UpdateSourceTrigger=PropertyChanged}" Width="42" HorizontalContentAlignment="Center" Margin="0,0,8,0" />
+                                                             <TextBlock Text="Sap" VerticalAlignment="Center" Margin="0,0,4,0" />
+                                                             <TextBox Text="{Binding BasicAttackRandomJitterMs, UpdateSourceTrigger=PropertyChanged}" Width="42" HorizontalContentAlignment="Center" Margin="0,0,8,0" />
+                                                             <TextBlock Text="{Binding BasicAttackRemainingText}" Foreground="{StaticResource MutedTextBrush}" VerticalAlignment="Center" MinWidth="40" />
+                                                         </StackPanel>
+                                                         <CheckBox Grid.Row="3" Grid.Column="0" Grid.ColumnSpan="3"
+                                                                   Content="Skill sonrasi R"
+                                                                   IsChecked="{Binding SendBasicAttackAfterSkill}"
+                                                                   VerticalAlignment="Center"
+                                                                   Margin="0,6,8,0" />
+                                                         <TextBlock Grid.Row="3" Grid.Column="3" Text="Skill bek" VerticalAlignment="Center" Margin="0,6,4,0" />
+                                                         <TextBox Grid.Row="3" Grid.Column="4"
+                                                                  Text="{Binding SkillGlobalDelayMs, UpdateSourceTrigger=PropertyChanged}"
+                                                                  Width="54"
+                                                                  Margin="0,6,0,0"
+                                                                  HorizontalContentAlignment="Center" />
+                                                     </Grid>
 
                                                         <TabControl>
                                                         <TabItem Header="Skill">
@@ -324,9 +534,42 @@
                                                                         <DataGridTextColumn Header="Ad" Binding="{Binding Name}" Width="*" />
                                                                         <DataGridTextColumn Header="Tus" Binding="{Binding Key}" Width="42" />
                                                                         <DataGridTextColumn Header="CD" Binding="{Binding CooldownMs}" Width="46" />
+                                                                        <DataGridTextColumn Header="Cast" Binding="{Binding CastMs}" Width="44" />
                                                                         <DataGridTextColumn Header="Sap" Binding="{Binding RandomJitterMs}" Width="44" />
                                                                         <DataGridTextColumn Header="Kalan" Binding="{Binding RemainingText}" Width="54" IsReadOnly="True" />
                                                                         <DataGridTextColumn Header="Onc" Binding="{Binding Priority}" Width="40" />
+                                                                        <DataGridTemplateColumn Header="Sira" Width="62">
+                                                                            <DataGridTemplateColumn.CellTemplate>
+                                                                                <DataTemplate>
+                                                                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                                                                        <Button Content="Up"
+                                                                                                Command="{Binding DataContext.MoveSkillUpCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                                                                CommandParameter="{Binding}"
+                                                                                                Padding="4,0"
+                                                                                                MinWidth="26"
+                                                                                                Margin="0,0,3,0" />
+                                                                                        <Button Content="Dn"
+                                                                                                Command="{Binding DataContext.MoveSkillDownCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                                                                CommandParameter="{Binding}"
+                                                                                                Padding="4,0"
+                                                                                                MinWidth="26"
+                                                                                                Margin="0" />
+                                                                                    </StackPanel>
+                                                                                </DataTemplate>
+                                                                            </DataGridTemplateColumn.CellTemplate>
+                                                                        </DataGridTemplateColumn>
+                                                                        <DataGridTemplateColumn Header="Sil" Width="38">
+                                                                            <DataGridTemplateColumn.CellTemplate>
+                                                                                <DataTemplate>
+                                                                                    <Button Content="Sil"
+                                                                                            Command="{Binding DataContext.RemoveSkillCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                                                            CommandParameter="{Binding}"
+                                                                                            Padding="4,0"
+                                                                                            MinWidth="30"
+                                                                                            Margin="0" />
+                                                                                </DataTemplate>
+                                                                            </DataGridTemplateColumn.CellTemplate>
+                                                                        </DataGridTemplateColumn>
                                                                     </DataGrid.Columns>
                                                                 </DataGrid>
                                                             </DockPanel>
@@ -487,10 +730,11 @@
                                                 <ColumnDefinition Width="*" />
                                                 <ColumnDefinition Width="*" />
                                             </Grid.ColumnDefinitions>
-                                            <Grid.RowDefinitions>
-                                                <RowDefinition Height="*" />
-                                                <RowDefinition Height="Auto" />
-                                            </Grid.RowDefinitions>
+                                             <Grid.RowDefinitions>
+                                                 <RowDefinition Height="*" />
+                                                 <RowDefinition Height="Auto" />
+                                                 <RowDefinition Height="Auto" />
+                                             </Grid.RowDefinitions>
 
                                             <GroupBox Grid.Row="0" Grid.Column="0" Header="Makro Zamanlayici" Margin="0,0,6,8" VerticalAlignment="Stretch">
                                                 <DockPanel>
@@ -527,8 +771,8 @@
                                                 </DataGrid>
                                             </GroupBox>
 
-                                            <GroupBox Grid.Row="1" Grid.ColumnSpan="2" Header="Mekanik Guard" Margin="0">
-                                                <Grid DataContext="{Binding CaptchaGuard}">
+                                             <GroupBox Grid.Row="1" Grid.ColumnSpan="2" Header="Mekanik Guard" Margin="0">
+                                                 <Grid DataContext="{Binding CaptchaGuard}">
                                                     <Grid.ColumnDefinitions>
                                                         <ColumnDefinition Width="Auto" />
                                                         <ColumnDefinition Width="84" />
@@ -602,10 +846,50 @@
                                                                VerticalAlignment="Center"
                                                                TextTrimming="CharacterEllipsis"
                                                                Margin="0,8,0,0" />
-                                                </Grid>
-                                            </GroupBox>
-                                        </Grid>
-                                    </TabItem>
+                                                 </Grid>
+                                             </GroupBox>
+
+                                             <GroupBox Grid.Row="2" Grid.ColumnSpan="2" Header="Uyarilar" Margin="0">
+                                                 <Grid DataContext="{Binding Alerts}">
+                                                     <Grid.ColumnDefinitions>
+                                                         <ColumnDefinition Width="Auto" />
+                                                         <ColumnDefinition Width="Auto" />
+                                                         <ColumnDefinition Width="Auto" />
+                                                         <ColumnDefinition Width="54" />
+                                                         <ColumnDefinition Width="Auto" />
+                                                         <ColumnDefinition Width="70" />
+                                                         <ColumnDefinition Width="*" />
+                                                     </Grid.ColumnDefinitions>
+
+                                                     <CheckBox Grid.Column="0"
+                                                               Content="Mekanik alarm"
+                                                               IsChecked="{Binding BeepOnGuard}"
+                                                               VerticalAlignment="Center"
+                                                               Margin="0,0,16,0" />
+                                                     <CheckBox Grid.Column="1"
+                                                               Content="Kritik HP alarm"
+                                                               IsChecked="{Binding BeepOnCriticalHp}"
+                                                               VerticalAlignment="Center"
+                                                               Margin="0,0,12,0" />
+                                                     <TextBlock Grid.Column="2"
+                                                                Text="HP %"
+                                                                VerticalAlignment="Center"
+                                                                Margin="0,0,4,0" />
+                                                     <TextBox Grid.Column="3"
+                                                              Text="{Binding CriticalHpPercent, UpdateSourceTrigger=PropertyChanged}"
+                                                              HorizontalContentAlignment="Center"
+                                                              Margin="0,0,12,0" />
+                                                     <TextBlock Grid.Column="4"
+                                                                Text="Tekrar ms"
+                                                                VerticalAlignment="Center"
+                                                                Margin="0,0,4,0" />
+                                                     <TextBox Grid.Column="5"
+                                                              Text="{Binding RepeatIntervalMs, UpdateSourceTrigger=PropertyChanged}"
+                                                              HorizontalContentAlignment="Center" />
+                                                 </Grid>
+                                             </GroupBox>
+                                         </Grid>
+                                     </TabItem>
                                 </TabControl>
                             </Grid>
                         </ScrollViewer>

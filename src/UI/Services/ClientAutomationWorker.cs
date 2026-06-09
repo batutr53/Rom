@@ -2,6 +2,7 @@ using BabeMacro.Core.Models;
 using BabeMacro.Core.Services;
 using BabeMacro.Core.Automation;
 using MacroApp.Licensing.Client.LicenseGate;
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 
 namespace BabeMacro.UI.Services;
@@ -89,6 +90,9 @@ public sealed class ClientAutomationWorker
         stats.CaptchaDetected = false;
         stats.LastCaptchaText = string.Empty;
         stats.CaptchaDetectedAt = null;
+        stats.ConsecutiveTargetMisses = 0;
+        stats.LastError = string.Empty;
+        stats.LastLoopMs = 0;
         stats.LastMessage = "Çalışıyor";
         onStats(stats);
 
@@ -97,15 +101,22 @@ public sealed class ClientAutomationWorker
             await EnsureLicensedAsync("Macro.Start", forceServerAwareCheck: true, cancellationToken).ConfigureAwait(false);
             while (!cancellationToken.IsCancellationRequested)
             {
+                var loopStarted = Stopwatch.GetTimestamp();
                 await EnsureLicensedAsync("Macro.Start", forceServerAwareCheck: false, cancellationToken).ConfigureAwait(false);
                 if (!_targeting.TryGetTargetFromSnapshot(profile.Target, out var target))
                 {
                     stats.LastMessage = "Hedef pencere bulunamadı";
+                    stats.ConsecutiveTargetMisses++;
+                    stats.LastMessage = stats.ConsecutiveTargetMisses <= 3
+                        ? "Hedef pencere bekleniyor"
+                        : $"Hedef pencere bulunamadi ({stats.ConsecutiveTargetMisses})";
+                    stats.LastLoopMs = (int)Stopwatch.GetElapsedTime(loopStarted).TotalMilliseconds;
                     onStats(stats);
-                    await Task.Delay(500, cancellationToken).ConfigureAwait(false);
+                    await Task.Delay(Math.Min(2000, 350 + (stats.ConsecutiveTargetMisses * 150)), cancellationToken).ConfigureAwait(false);
                     continue;
                 }
 
+                stats.ConsecutiveTargetMisses = 0;
                 var now = DateTimeOffset.UtcNow;
                 if (await RunCaptchaGuardAsync(profile, target, stats, captchaScheduler, now, cancellationToken).ConfigureAwait(false))
                 {
@@ -117,23 +128,31 @@ public sealed class ClientAutomationWorker
                 if (!highPriorityAction)
                 {
                     await RunAutoAttackAsync(target, profile.AutoAttack, attackScheduler, targetAcquireScheduler, targetOcrScheduler, stats, now, cancellationToken).ConfigureAwait(false);
-                    await RunMacrosAsync(target, profile.MacroSlots, macroScheduler, now, cancellationToken).ConfigureAwait(false);
-                    await RunClicksAsync(target, profile.ClickSlots, clickScheduler, now, cancellationToken).ConfigureAwait(false);
+                    await RunMacrosAsync(target, profile.MacroSlots, macroScheduler, stats, now, cancellationToken).ConfigureAwait(false);
+                    await RunClicksAsync(target, profile.ClickSlots, clickScheduler, stats, now, cancellationToken).ConfigureAwait(false);
                 }
 
+                stats.LastLoopMs = (int)Stopwatch.GetElapsedTime(loopStarted).TotalMilliseconds;
                 onStats(stats);
                 await Task.Delay(GetLoopDelay(profile.PerformanceMode), cancellationToken).ConfigureAwait(false);
             }
         }
+        catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            stats.LastError = ex.Message;
+            stats.LastMessage = ex.Message;
+            _log.Warn(profile.Name, ex.Message);
+            onStats(stats);
+        }
         catch (OperationCanceledException)
         {
-            throw;
         }
         catch (CaptchaGuardStopException)
         {
         }
         catch (Exception ex)
         {
+            stats.LastError = ex.Message;
             stats.LastMessage = ex.Message;
             _log.Error(profile.Name, "Otomasyon döngüsü başarısız oldu", ex);
             onStats(stats);
@@ -141,7 +160,7 @@ public sealed class ClientAutomationWorker
         finally
         {
             stats.IsRunning = false;
-            if (!stats.CaptchaDetected)
+            if (!stats.CaptchaDetected && cancellationToken.IsCancellationRequested)
             {
                 stats.LastMessage = "Durduruldu";
             }
@@ -257,6 +276,7 @@ public sealed class ClientAutomationWorker
             _intentResolver.MarkExecuted(intent, now);
             stats.LastInputAt = now;
             stats.LastMessage = $"{intent.Reason} -> {intent.Key}";
+            stats.LastInputText = stats.LastMessage;
             return true;
         }
 
@@ -295,10 +315,17 @@ public sealed class ClientAutomationWorker
         if (settings.IsTargetAcquireEnabled && targetAcquireScheduler.IsDue("AUTO_TARGET", now))
         {
             await EnsureLicensedAsync("AutoAttack", forceServerAwareCheck: false, cancellationToken).ConfigureAwait(false);
-            await _input.SendKeyAsync(target, settings.TargetAcquireKey, InputActionPriority.Normal, cancellationToken).ConfigureAwait(false);
+            await SendKeyBurstAsync(
+                target,
+                settings.TargetAcquireKey,
+                InputActionPriority.Normal,
+                settings.TargetAcquireBurstCount,
+                settings.TargetAcquireBurstDelayMs,
+                cancellationToken).ConfigureAwait(false);
             targetAcquireScheduler.ScheduleNext("AUTO_TARGET", now, TimeSpan.FromMilliseconds(Math.Max(100, settings.TargetRefreshIntervalMs)));
             stats.LastInputAt = now;
-            stats.LastMessage = $"Hedef sec -> {settings.TargetAcquireKey}";
+            stats.LastMessage = FormatBurstMessage("Hedef sec", settings.TargetAcquireKey, settings.TargetAcquireBurstCount);
+            stats.LastInputText = stats.LastMessage;
         }
 
         var dueSkills = settings.Skills
@@ -322,10 +349,30 @@ public sealed class ClientAutomationWorker
                 skill.NextDueAt = attackScheduler.ScheduleNext(GetSkillScheduleId(skill), now, ResolveAttackInterval(skill.CooldownMs, skill.RandomJitterMs));
                 stats.LastInputAt = DateTimeOffset.UtcNow;
                 stats.LastMessage = $"{skill.Name} -> {skill.Key}";
+                stats.LastInputText = stats.LastMessage;
 
                 if (skill.CastMs > 0)
                 {
                     await Task.Delay(Math.Max(0, skill.CastMs), cancellationToken).ConfigureAwait(false);
+                }
+
+                if (settings.SendBasicAttackAfterSkill && !string.IsNullOrWhiteSpace(settings.BasicAttackKey))
+                {
+                    await SendKeyBurstAsync(
+                        target,
+                        settings.BasicAttackKey,
+                        InputActionPriority.Low,
+                        settings.BasicAttackBurstCount,
+                        settings.BasicAttackBurstDelayMs,
+                        cancellationToken).ConfigureAwait(false);
+                    stats.LastInputAt = DateTimeOffset.UtcNow;
+                    stats.LastMessage = $"{skill.Name} + {FormatBurstMessage("R", settings.BasicAttackKey, settings.BasicAttackBurstCount)}";
+                    stats.LastInputText = stats.LastMessage;
+                }
+
+                if (settings.SkillGlobalDelayMs > 0)
+                {
+                    await Task.Delay(settings.SkillGlobalDelayMs, cancellationToken).ConfigureAwait(false);
                 }
             }
 
@@ -340,12 +387,52 @@ public sealed class ClientAutomationWorker
         if (!string.IsNullOrWhiteSpace(settings.BasicAttackKey) && attackScheduler.IsDue("AUTO_BASIC_ATTACK", now))
         {
             await EnsureLicensedAsync("AutoAttack", forceServerAwareCheck: false, cancellationToken).ConfigureAwait(false);
-            await _input.SendKeyAsync(target, settings.BasicAttackKey, InputActionPriority.Low, cancellationToken).ConfigureAwait(false);
+            await SendKeyBurstAsync(
+                target,
+                settings.BasicAttackKey,
+                InputActionPriority.Low,
+                settings.BasicAttackBurstCount,
+                settings.BasicAttackBurstDelayMs,
+                cancellationToken).ConfigureAwait(false);
             settings.BasicAttackNextDueAt = attackScheduler.ScheduleNext("AUTO_BASIC_ATTACK", now, ResolveAttackInterval(settings.AttackTickMs, settings.BasicAttackRandomJitterMs));
             stats.LastInputAt = DateTimeOffset.UtcNow;
-            stats.LastMessage = $"Temel atak -> {settings.BasicAttackKey}";
+            stats.LastMessage = FormatBurstMessage("Temel atak", settings.BasicAttackKey, settings.BasicAttackBurstCount);
+            stats.LastInputText = stats.LastMessage;
             return;
         }
+    }
+
+    private async Task SendKeyBurstAsync(
+        WindowTarget target,
+        string key,
+        InputActionPriority priority,
+        int count,
+        int delayMs,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(key))
+        {
+            return;
+        }
+
+        var safeCount = Math.Clamp(count <= 0 ? 1 : count, 1, 8);
+        var safeDelay = Math.Clamp(delayMs <= 0 ? 35 : delayMs, 20, 500);
+        for (var index = 0; index < safeCount; index++)
+        {
+            await _input.SendKeyAsync(target, key, priority, cancellationToken).ConfigureAwait(false);
+            if (index < safeCount - 1)
+            {
+                await Task.Delay(safeDelay, cancellationToken).ConfigureAwait(false);
+            }
+        }
+    }
+
+    private static string FormatBurstMessage(string action, string key, int count)
+    {
+        var safeCount = Math.Clamp(count <= 0 ? 1 : count, 1, 8);
+        return safeCount == 1
+            ? $"{action} -> {key}"
+            : $"{action} -> {key} x{safeCount}";
     }
 
     private static string GetSkillScheduleId(AttackSkillSettings skill)
@@ -512,6 +599,7 @@ public sealed class ClientAutomationWorker
         WindowTarget target,
         IEnumerable<MacroSlotSettings> slots,
         MacroScheduler scheduler,
+        ClientRuntimeStats stats,
         DateTimeOffset now,
         CancellationToken cancellationToken)
     {
@@ -526,6 +614,9 @@ public sealed class ClientAutomationWorker
             await EnsureLicensedAsync("Macro.Start", forceServerAwareCheck: false, cancellationToken).ConfigureAwait(false);
             await _input.SendKeyAsync(target, slot.Key, InputActionPriority.Normal, cancellationToken).ConfigureAwait(false);
             scheduler.ScheduleNext(slotId, now, TimeSpan.FromMilliseconds(Math.Max(50, slot.IntervalSeconds * 1000)));
+            stats.LastInputAt = DateTimeOffset.UtcNow;
+            stats.LastInputText = $"Makro {slot.Order} -> {slot.Key}";
+            stats.LastMessage = stats.LastInputText;
         }
     }
 
@@ -533,6 +624,7 @@ public sealed class ClientAutomationWorker
         WindowTarget target,
         IEnumerable<ClickSlotSettings> slots,
         MacroScheduler scheduler,
+        ClientRuntimeStats stats,
         DateTimeOffset now,
         CancellationToken cancellationToken)
     {
@@ -547,6 +639,9 @@ public sealed class ClientAutomationWorker
             await EnsureLicensedAsync("Macro.Start", forceServerAwareCheck: false, cancellationToken).ConfigureAwait(false);
             await _input.ClickAsync(target, slot.Point, InputActionPriority.Normal, cancellationToken).ConfigureAwait(false);
             scheduler.ScheduleNext(slotId, now, TimeSpan.FromMilliseconds(Math.Max(50, slot.PeriodMs)));
+            stats.LastInputAt = DateTimeOffset.UtcNow;
+            stats.LastInputText = $"Click {slot.Name} -> {slot.Point.X},{slot.Point.Y}";
+            stats.LastMessage = stats.LastInputText;
         }
     }
 

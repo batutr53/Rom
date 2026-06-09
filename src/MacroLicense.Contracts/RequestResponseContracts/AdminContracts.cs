@@ -25,6 +25,25 @@ public sealed record LicenseKeyListItem(
 
 public sealed record RevokeLicenseRequest(string Reason);
 
+public sealed record AdminLicenseListItem(
+    Guid Id,
+    Guid? UserId,
+    LicensePlan Plan,
+    string LicenseType,
+    string Status,
+    DateTimeOffset StartsAtUtc,
+    DateTimeOffset ExpiresAtUtc,
+    DateTimeOffset? UnlimitedClientsUntilUtc,
+    int MaxDevices,
+    DateTimeOffset CreatedAtUtc,
+    DateTimeOffset? RevokedAtUtc,
+    string? RevokeReason);
+
+public sealed record ExtendLicenseRequest(
+    int Days,
+    bool ExtendUnlimitedClients,
+    string? Reason);
+
 public sealed record BlockDeviceRequest(string Reason);
 
 public sealed record AuditLogListItem(
@@ -36,3 +55,29 @@ public sealed record AuditLogListItem(
     string Severity,
     string Message,
     DateTimeOffset CreatedAtUtc);
+
+public sealed record AdminUserListItem(
+    Guid Id,
+    string Email,
+    bool IsBlocked,
+    DateTimeOffset CreatedAtUtc,
+    DateTimeOffset? LastLoginAtUtc,
+    int ActiveLicenseCount,
+    DateTimeOffset? LatestLicenseExpiresAtUtc);
+
+public sealed record AdminDeviceListItem(
+    Guid Id,
+    string DeviceName,
+    string OsVersion,
+    string AppVersion,
+    string DeviceFingerprintHash,
+    bool IsBlocked,
+    string? BlockReason,
+    DateTimeOffset FirstSeenAtUtc,
+    DateTimeOffset LastSeenAtUtc);
+
+public sealed record AdminUserDetailResponse(
+    AdminUserListItem User,
+    IReadOnlyList<AdminLicenseListItem> Licenses,
+    IReadOnlyList<AdminDeviceListItem> Devices,
+    IReadOnlyList<AuditLogListItem> AuditLogs);

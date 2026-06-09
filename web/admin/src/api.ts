@@ -29,6 +29,9 @@ export type LicenseListItem = {
   expiresAtUtc: string;
   unlimitedClientsUntilUtc?: string | null;
   maxDevices: number;
+  createdAtUtc: string;
+  revokedAtUtc?: string | null;
+  revokeReason?: string | null;
 };
 
 export type AuditLogListItem = {
@@ -54,12 +57,48 @@ export type TrialClaimListItem = {
   appVersion: string;
 };
 
+export type AdminUserListItem = {
+  id: string;
+  email: string;
+  isBlocked: boolean;
+  createdAtUtc: string;
+  lastLoginAtUtc?: string | null;
+  activeLicenseCount: number;
+  latestLicenseExpiresAtUtc?: string | null;
+};
+
+export type AdminDeviceListItem = {
+  id: string;
+  deviceName: string;
+  osVersion: string;
+  appVersion: string;
+  deviceFingerprintHash: string;
+  isBlocked: boolean;
+  blockReason?: string | null;
+  firstSeenAtUtc: string;
+  lastSeenAtUtc: string;
+};
+
+export type AdminUserDetailResponse = {
+  user: AdminUserListItem;
+  licenses: LicenseListItem[];
+  devices: AdminDeviceListItem[];
+  auditLogs: AuditLogListItem[];
+};
+
 const API_URL = (import.meta.env.VITE_LICENSE_API_URL ?? "http://localhost:5276").replace(/\/$/, "");
 
 const WEB_ADMIN_PUBLIC_KEY = `-----BEGIN PUBLIC KEY-----
 MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEurM3eQF2tFc9TK6eJ+3N1XoR3d0r
 Uci44GTQk5sbj9JOjrI2cfAv6oU/ZZm+ZmE9Dh2n0vMi+cvTuq4/2XjYFw==
 -----END PUBLIC KEY-----`;
+
+export class ApiError extends Error {
+  constructor(message: string, public readonly status: number) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
 
 async function request<T>(path: string, options: RequestInit = {}, token?: string): Promise<T> {
   const response = await fetch(`${API_URL}${path}`, {
@@ -76,7 +115,7 @@ async function request<T>(path: string, options: RequestInit = {}, token?: strin
 
   if (!response.ok) {
     const message = body?.message ?? body?.error ?? `${response.status} ${response.statusText}`;
-    throw new Error(message);
+    throw new ApiError(message, response.status);
   }
 
   return body as T;
@@ -112,6 +151,14 @@ export const api = {
     return request<LicenseListItem[]>("/api/admin/licenses", {}, token);
   },
 
+  users(token: string) {
+    return request<AdminUserListItem[]>("/api/admin/users", {}, token);
+  },
+
+  userDetail(token: string, id: string) {
+    return request<AdminUserDetailResponse>(`/api/admin/users/${id}`, {}, token);
+  },
+
   auditLogs(token: string) {
     return request<AuditLogListItem[]>("/api/admin/audit-logs", {}, token);
   },
@@ -131,6 +178,13 @@ export const api = {
     return request<void>(`/api/admin/licenses/${id}/revoke`, {
       method: "POST",
       body: JSON.stringify({ reason })
+    }, token);
+  },
+
+  extendLicense(token: string, id: string, days: number, extendUnlimitedClients: boolean, reason: string) {
+    return request<void>(`/api/admin/licenses/${id}/extend`, {
+      method: "POST",
+      body: JSON.stringify({ days, extendUnlimitedClients, reason: reason || null })
     }, token);
   },
 
