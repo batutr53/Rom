@@ -1,4 +1,5 @@
 using System.IO;
+using System.Windows.Threading;
 using System.Windows;
 using BabeMacro.Capture;
 using BabeMacro.Config.Profiles;
@@ -18,6 +19,7 @@ public partial class App : Application
         ShutdownMode = ShutdownMode.OnExplicitShutdown;
 
         var log = new LogViewModel();
+        RegisterExceptionHandlers(log);
         IProfileStore profiles = new JsonProfileStore();
         IWindowTargetingService targeting = new WindowTargetingService();
         IInputRouter input = new BackgroundInputRouter(log);
@@ -35,7 +37,7 @@ public partial class App : Application
             return;
         }
 
-        var selectedModule = ShowGameSelection();
+        var selectedModule = await ShowGameSelectionAsync(licensing, profiles).ConfigureAwait(true);
         if (selectedModule is null)
         {
             Shutdown();
@@ -54,9 +56,37 @@ public partial class App : Application
         window.Show();
     }
 
-    private static GameModuleDefinition? ShowGameSelection()
+    private static void RegisterExceptionHandlers(LogViewModel log)
     {
-        var dialog = new GameSelectionWindow();
+        Current.DispatcherUnhandledException += (_, args) =>
+        {
+            var path = DiagnosticsService.WriteCrashReport("Dispatcher", args.Exception);
+            log.Error("Crash", $"Beklenmeyen arayuz hatasi kaydedildi: {path}", args.Exception);
+            args.Handled = true;
+        };
+
+        AppDomain.CurrentDomain.UnhandledException += (_, args) =>
+        {
+            if (args.ExceptionObject is Exception exception)
+            {
+                DiagnosticsService.WriteCrashReport("AppDomain", exception);
+            }
+        };
+
+        TaskScheduler.UnobservedTaskException += (_, args) =>
+        {
+            var path = DiagnosticsService.WriteCrashReport("TaskScheduler", args.Exception);
+            log.Error("Crash", $"Arka plan hatasi kaydedildi: {path}", args.Exception);
+            args.SetObserved();
+        };
+    }
+
+    private static async Task<GameModuleDefinition?> ShowGameSelectionAsync(LicensingRuntime licensing, IProfileStore profiles)
+    {
+        var state = GameLauncherStateService.Load();
+        var session = await licensing.SessionManager.LoadEncryptedSessionAsync(CancellationToken.None).ConfigureAwait(true);
+        var dashboard = LauncherDashboardInfo.Create(session, profiles.ProfilesDirectory, state);
+        var dialog = new GameSelectionWindow(dashboard);
         return dialog.ShowDialog() == true
             ? dialog.SelectedModule ?? GameModuleCatalog.Default
             : null;
@@ -84,6 +114,7 @@ public partial class App : Application
 
         profile.GameModuleId = module.Id;
         profile.GameModuleName = module.DisplayName;
+        GameModuleProfileDefaults.Apply(profile, module, shouldCloneLegacy);
         return profile;
     }
 

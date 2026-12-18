@@ -95,6 +95,18 @@
                 </StackPanel>
                 <TextBlock Grid.Column="1" Text="Profil" VerticalAlignment="Center" Foreground="{StaticResource MutedTextBrush}" Margin="0,0,8,0" />
                 <TextBox Grid.Column="2" Text="{Binding ProfileName, UpdateSourceTrigger=PropertyChanged}" />
+                <StackPanel Grid.Column="3"
+                            Margin="12,0,12,0"
+                            VerticalAlignment="Center">
+                    <TextBlock Text="{Binding ModuleSummary}"
+                               Foreground="{StaticResource AccentBrush}"
+                               FontSize="11"
+                               TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding ModuleNotes}"
+                               Foreground="{StaticResource MutedTextBrush}"
+                               FontSize="11"
+                               TextTrimming="CharacterEllipsis" />
+                </StackPanel>
                 <WrapPanel Grid.Column="4" Orientation="Horizontal" HorizontalAlignment="Right">
                     <CheckBox Content="Hata Ayikla" IsChecked="{Binding DebugEnabled}" VerticalAlignment="Center" Margin="0,0,12,0" />
                     <TextBlock Text="Input" VerticalAlignment="Center" Foreground="{StaticResource MutedTextBrush}" Margin="0,0,6,0" />
@@ -108,12 +120,73 @@
                             </DataTemplate>
                         </ComboBox.ItemTemplate>
                     </ComboBox>
+                    <TextBlock Text="UI" VerticalAlignment="Center" Foreground="{StaticResource MutedTextBrush}" Margin="0,0,6,0" />
+                    <ComboBox Width="110"
+                              ItemsSource="{Binding UiPerformanceModes}"
+                              SelectedItem="{Binding SelectedUiPerformanceMode}"
+                              Margin="0,0,8,0">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Converter={StaticResource EnumDisplayConverter}}" />
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
                     <TextBlock Text="{Binding ClientEntitlementText}" VerticalAlignment="Center" Foreground="{StaticResource MutedTextBrush}" Margin="0,0,10,0" />
+                    <TextBlock Text="Grup" VerticalAlignment="Center" Foreground="{StaticResource MutedTextBrush}" Margin="0,0,6,0" />
+                    <ComboBox Width="96"
+                              ItemsSource="{Binding ClientGroupNames}"
+                              SelectedItem="{Binding SelectedClientGroup}"
+                              Margin="0,0,6,0" />
+                    <Button Content="Grup Baslat" Command="{Binding StartSelectedGroupCommand}" ToolTip="{Binding GroupOverview}" />
+                    <Button Content="Grup Durdur" Command="{Binding StopSelectedGroupCommand}" ToolTip="{Binding GroupOverview}" />
+                    <Button Content="Grup Aktif" Command="{Binding EnableSelectedGroupCommand}" ToolTip="{Binding GroupOverview}" />
+                    <Button Content="Grup Pasif" Command="{Binding DisableSelectedGroupCommand}" ToolTip="{Binding GroupOverview}" />
                     <Button Content="+ Client" Command="{Binding AddClientCommand}" ToolTip="{Binding ClientEntitlementText}" />
+                    <Button Content="Client Up" Command="{Binding MoveClientUpCommand}" CommandParameter="{Binding SelectedClient}" ToolTip="Secili clienti bir uste al" />
+                    <Button Content="Client Dn" Command="{Binding MoveClientDownCommand}" CommandParameter="{Binding SelectedClient}" ToolTip="Secili clienti bir alta al" />
+                    <Button Content="Modul Preseti" Command="{Binding ApplyModuleDefaultsToSelectedCommand}" ToolTip="Secili client icin oyun modulu varsayilanlarini uygula" />
+                    <Button Content="Tumune Modul" Command="{Binding ApplyModuleDefaultsToAllCommand}" ToolTip="Tum clientlar icin oyun modulu varsayilanlarini uygula" />
+                    <Button Content="Modul Editor" Command="{Binding EditGameModuleCommand}" ToolTip="Oyun modulu pencere anahtarlari ve varsayilanlarini duzenle" />
+                    <Button Content="Template Yap" Command="{Binding SaveClientTemplateCommand}" ToolTip="{Binding ClientTemplateSummary}" />
+                    <Button Content="Template Uygula" Command="{Binding ApplyClientTemplateCommand}" ToolTip="{Binding ClientTemplateSummary}" />
+                    <TextBlock Text="Perf" VerticalAlignment="Center" Foreground="{StaticResource MutedTextBrush}" Margin="8,0,6,0" />
+                    <ComboBox Width="118"
+                              ItemsSource="{Binding ClientPerformancePresets}"
+                              SelectedItem="{Binding SelectedClientPerformancePreset}"
+                              Margin="0,0,6,0">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Converter={StaticResource EnumDisplayConverter}}" />
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <CheckBox Content="Akilli Perf"
+                              IsChecked="{Binding SmartPerformanceEnabled}"
+                              VerticalAlignment="Center"
+                              ToolTip="{Binding RuntimeSummary}"
+                              Margin="0,0,6,0" />
+                    <Button Content="Optimize"
+                            Command="{Binding ApplySmartPerformanceCommand}"
+                            ToolTip="{Binding RuntimeSummary}" />
+                    <Button Content="Perf Secili" Command="{Binding ApplyPerformancePresetToSelectedCommand}" ToolTip="Secili clienta performans preseti uygula" />
+                    <Button Content="Perf Tumu" Command="{Binding ApplyPerformancePresetToAllCommand}" ToolTip="Tum clientlara performans preseti uygula" />
+                    <TextBlock Text="Hazir" VerticalAlignment="Center" Foreground="{StaticResource MutedTextBrush}" Margin="8,0,6,0" />
+                    <ComboBox Width="150"
+                              ItemsSource="{Binding AvailablePresets}"
+                              SelectedItem="{Binding SelectedPresetLibraryItem}"
+                              DisplayMemberPath="Name"
+                              ToolTip="{Binding SelectedPresetLibraryItem.Description}"
+                              Margin="0,0,6,0" />
+                    <Button Content="Preset Uygula" Command="{Binding ApplyLibraryPresetCommand}" />
+                    <Button Content="Kurulum" Command="{Binding RunSetupWizardCommand}" ToolTip="{Binding SetupWizardSummary}" />
                     <Button Content="Pencereleri Yenile" Command="{Binding RefreshAllCommand}" />
                     <Button Content="Kaydet" Command="{Binding SaveCommand}" />
+                    <Button Content="Yedek Al" Command="{Binding CreateProfileBackupCommand}" ToolTip="{Binding ProfileBackupSummary}" />
+                    <Button Content="Yedek Don" Command="{Binding RestoreLatestProfileBackupCommand}" ToolTip="{Binding ProfileBackupSummary}" />
                     <Button Content="Ice Aktar" Command="{Binding ImportProfileCommand}" />
                     <Button Content="Disa Aktar" Command="{Binding ExportProfileCommand}" />
+                    <Button Content="Preset Al" Command="{Binding ImportClientPresetCommand}" ToolTip="Secili clienta preset uygula" />
+                    <Button Content="Preset Ver" Command="{Binding ExportClientPresetCommand}" ToolTip="Secili client ayarlarini preset olarak disa aktar" />
                     <Button Content="Tumunu Baslat" Command="{Binding StartAllCommand}" />
                     <Button Content="Acil Durdur"
                             Command="{Binding EmergencyStopCommand}"
@@ -166,11 +239,13 @@
 
                                 <GroupBox Grid.Column="0" Header="Hedef Pencere" Margin="0,0,8,8">
                                     <Grid>
-                                        <Grid.RowDefinitions>
-                                            <RowDefinition Height="Auto" />
-                                            <RowDefinition Height="Auto" />
-                                            <RowDefinition Height="Auto" />
-                                        </Grid.RowDefinitions>
+                                                     <Grid.RowDefinitions>
+                                                         <RowDefinition Height="Auto" />
+                                                         <RowDefinition Height="Auto" />
+                                                         <RowDefinition Height="Auto" />
+                                                         <RowDefinition Height="Auto" />
+                                                         <RowDefinition Height="Auto" />
+                                                     </Grid.RowDefinitions>
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="Auto" />
@@ -179,6 +254,8 @@
                                         <StackPanel Grid.Row="0" Grid.ColumnSpan="2" Orientation="Horizontal" Margin="0,0,0,6">
                                             <CheckBox Content="Aktif" IsChecked="{Binding IsEnabled}" VerticalAlignment="Center" Margin="0,0,8,0" />
                                             <TextBox Width="150" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" />
+                                            <TextBlock Text="Grup" VerticalAlignment="Center" Foreground="{StaticResource MutedTextBrush}" Margin="10,0,6,0" />
+                                            <TextBox Width="90" Text="{Binding GroupName, UpdateSourceTrigger=PropertyChanged}" />
                                         </StackPanel>
                                         <StackPanel Grid.Row="1" Grid.ColumnSpan="2" Orientation="Horizontal" HorizontalAlignment="Left" Margin="0,0,0,6">
                                             <Button Content="Pencere Sec" Command="{Binding PickHwndCommand}" Margin="0,0,8,0" />
@@ -221,6 +298,18 @@
                                                         CommandParameter="{Binding}"
                                                         MinWidth="96"
                                                         Margin="0,0,8,0" />
+                                                <Button Content="Client Kopyala"
+                                                        Command="{Binding DataContext.DuplicateClientCommand, RelativeSource={RelativeSource AncestorType=TabControl}}"
+                                                        CommandParameter="{Binding}"
+                                                        MinWidth="96"
+                                                        Margin="0,0,8,0" />
+                                                <Button Content="Sil"
+                                                        Command="{Binding DataContext.RemoveClientCommand, RelativeSource={RelativeSource AncestorType=TabControl}}"
+                                                        CommandParameter="{Binding}"
+                                                        MinWidth="54"
+                                                        Margin="0,0,8,0"
+                                                        Background="#FF321625"
+                                                        BorderBrush="{StaticResource PurpleAccentBrush}" />
                                                 <Button Content="Secili Alanlari Gor"
                                                         Command="{Binding ShowSelectedAreasCommand}"
                                                         MinWidth="116"
@@ -370,7 +459,12 @@
                                                                Text="{Binding BasicAttackRemainingText}"
                                                                Foreground="{StaticResource MutedTextBrush}"
                                                                TextWrapping="Wrap" />
-                                                </Grid>
+                                                    <TextBlock Grid.Row="6" Grid.Column="0" Grid.ColumnSpan="3"
+                                                               Text="{Binding SelectedPresetDescription}"
+                                                               Foreground="{StaticResource MutedTextBrush}"
+                                                               TextWrapping="Wrap"
+                                                               Margin="0,6,0,0" />
+                                                 </Grid>
                                             </GroupBox>
 
                                             <GroupBox Grid.Column="1" Header="Combo Builder">
@@ -588,13 +682,26 @@
                                                                     <TextBlock Grid.Column="1" Text="Ms" VerticalAlignment="Center" Margin="0,0,4,0" />
                                                                     <TextBox Grid.Column="2" Text="{Binding OcrIntervalMs, UpdateSourceTrigger=PropertyChanged}" Width="54" HorizontalContentAlignment="Center" Margin="0,0,8,0" />
                                                                     <Button Grid.Column="3" Content="Alan" Command="{Binding DataContext.PickTargetNameAreaCommand, RelativeSource={RelativeSource AncestorType=ScrollViewer}}" Margin="0,0,6,0" MinWidth="42" Padding="6,2" />
-                                                                    <Button Grid.Column="4" Content="Oku" Command="{Binding DataContext.TestTargetOcrCommand, RelativeSource={RelativeSource AncestorType=ScrollViewer}}" HorizontalAlignment="Left" MinWidth="42" Padding="6,2" />
+                                                                    <StackPanel Grid.Column="4" Orientation="Horizontal" HorizontalAlignment="Left">
+                                                                        <Button Content="Oku" Command="{Binding DataContext.TestTargetOcrCommand, RelativeSource={RelativeSource AncestorType=ScrollViewer}}" MinWidth="42" Padding="6,2" />
+                                                                        <Button Content="Kalibre" Command="{Binding DataContext.RunOcrCalibrationCommand, RelativeSource={RelativeSource AncestorType=ScrollViewer}}" MinWidth="58" Padding="6,2" />
+                                                                    </StackPanel>
                                                                 </Grid>
                                                                 <TextBlock DockPanel.Dock="Top"
                                                                            Text="{Binding DataContext.TargetOcrReadout, RelativeSource={RelativeSource AncestorType=ScrollViewer}}"
                                                                            Foreground="{StaticResource MutedTextBrush}"
                                                                            TextTrimming="CharacterEllipsis"
                                                                            Margin="0,0,0,4" />
+                                                                <Border DockPanel.Dock="Top"
+                                                                        Height="44"
+                                                                        Background="#FF05080D"
+                                                                        BorderBrush="{StaticResource LineBrush}"
+                                                                        BorderThickness="1"
+                                                                        Margin="0,0,0,4">
+                                                                    <Image Source="{Binding DataContext.TargetOcrPreview, RelativeSource={RelativeSource AncestorType=ScrollViewer}}"
+                                                                           Stretch="Uniform"
+                                                                           SnapsToDevicePixels="True" />
+                                                                </Border>
                                                                 <Button DockPanel.Dock="Top" Content="Mob Ekle" Command="{Binding AddTargetMobCommand}" HorizontalAlignment="Left" Margin="0,0,0,3" MinWidth="70" />
                                                                 <DataGrid ItemsSource="{Binding TargetMobs}" AutoGenerateColumns="False" CanUserAddRows="False" HeadersVisibility="Column">
                                                                     <DataGrid.Columns>
@@ -783,6 +890,7 @@
                                                     <Grid.RowDefinitions>
                                                         <RowDefinition Height="Auto" />
                                                         <RowDefinition Height="Auto" />
+                                                        <RowDefinition Height="Auto" />
                                                     </Grid.RowDefinitions>
 
                                                     <CheckBox Grid.Row="0"
@@ -820,13 +928,17 @@
                                                                 Command="{Binding DataContext.ClearCaptchaAreaCommand, RelativeSource={RelativeSource AncestorType=ScrollViewer}}"
                                                                 MinWidth="78"
                                                                 Margin="0,0,6,0" />
-                                                        <Button Content="Test"
-                                                                Command="{Binding DataContext.TestCaptchaGuardCommand, RelativeSource={RelativeSource AncestorType=ScrollViewer}}"
-                                                                MinWidth="58"
-                                                                Margin="0,0,6,0" />
-                                                        <Button Content="Devam Et"
-                                                                Command="{Binding DataContext.ContinueAfterGuardCommand, RelativeSource={RelativeSource AncestorType=ScrollViewer}}"
-                                                                MinWidth="78" />
+                                                         <Button Content="Test"
+                                                                 Command="{Binding DataContext.TestCaptchaGuardCommand, RelativeSource={RelativeSource AncestorType=ScrollViewer}}"
+                                                                 MinWidth="58"
+                                                                 Margin="0,0,6,0" />
+                                                         <Button Content="OCR Kalibre"
+                                                                 Command="{Binding DataContext.RunOcrCalibrationCommand, RelativeSource={RelativeSource AncestorType=ScrollViewer}}"
+                                                                 MinWidth="82"
+                                                                 Margin="0,0,6,0" />
+                                                         <Button Content="Devam Et"
+                                                                 Command="{Binding DataContext.ContinueAfterGuardCommand, RelativeSource={RelativeSource AncestorType=ScrollViewer}}"
+                                                                 MinWidth="78" />
                                                     </StackPanel>
 
                                                     <TextBlock Grid.Row="1"
@@ -846,7 +958,53 @@
                                                                VerticalAlignment="Center"
                                                                TextTrimming="CharacterEllipsis"
                                                                Margin="0,8,0,0" />
-                                                 </Grid>
+                                                    <TextBlock Grid.Row="2"
+                                                               Grid.Column="0"
+                                                               Text="Min metin"
+                                                               VerticalAlignment="Center"
+                                                               Margin="0,8,8,0" />
+                                                    <TextBox Grid.Row="2"
+                                                             Grid.Column="1"
+                                                             Width="54"
+                                                             Text="{Binding MinimumTextLength, UpdateSourceTrigger=PropertyChanged}"
+                                                             HorizontalContentAlignment="Center"
+                                                             Margin="0,8,10,0" />
+                                                    <CheckBox Grid.Row="2"
+                                                              Grid.Column="2"
+                                                              Grid.ColumnSpan="2"
+                                                              Content="Pencereyi one al"
+                                                              IsChecked="{Binding BringTargetToFront}"
+                                                              VerticalAlignment="Center"
+                                                              Margin="0,8,10,0" />
+                                                    <TextBlock Grid.Row="2"
+                                                               Grid.Column="4"
+                                                               Text="Algilarsa makro durur, manuel devam bekler."
+                                                               Foreground="{StaticResource MutedTextBrush}"
+                                                               VerticalAlignment="Center"
+                                                               TextTrimming="CharacterEllipsis"
+                                                               Margin="0,8,0,0" />
+                                                    <Grid Grid.Row="3" Grid.ColumnSpan="5" Margin="0,8,0,0">
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="220" />
+                                                            <ColumnDefinition Width="*" />
+                                                        </Grid.ColumnDefinitions>
+                                                        <Border Grid.Column="0"
+                                                                Height="48"
+                                                                Background="#FF05080D"
+                                                                BorderBrush="{StaticResource LineBrush}"
+                                                                BorderThickness="1"
+                                                                Margin="0,0,10,0">
+                                                            <Image Source="{Binding DataContext.GuardPreview, RelativeSource={RelativeSource AncestorType=ScrollViewer}}"
+                                                                   Stretch="Uniform"
+                                                                   SnapsToDevicePixels="True" />
+                                                        </Border>
+                                                        <TextBlock Grid.Column="1"
+                                                                   Text="{Binding DataContext.OcrCalibrationSummary, RelativeSource={RelativeSource AncestorType=ScrollViewer}}"
+                                                                   Foreground="{StaticResource MutedTextBrush}"
+                                                                   VerticalAlignment="Center"
+                                                                   TextTrimming="CharacterEllipsis" />
+                                                    </Grid>
+                                                  </Grid>
                                              </GroupBox>
 
                                              <GroupBox Grid.Row="2" Grid.ColumnSpan="2" Header="Uyarilar" Margin="0">
@@ -895,6 +1053,338 @@
                         </ScrollViewer>
                     </DataTemplate>
 
+                    <DataTemplate DataType="{x:Type vm:OnboardingTabViewModel}">
+                        <Grid Margin="8">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+                            <GroupBox Header="Kurulum Sihirbazi" Margin="0,0,0,8">
+                                <DockPanel>
+                                    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
+                                        <Button Content="Tam Kurulumu Hazirla" Command="{Binding FullSetupCommand}" MinWidth="138" />
+                                        <Button Content="Durumu Yenile" Command="{Binding RefreshCommand}" />
+                                        <TextBlock Text="{Binding Summary}"
+                                                   Foreground="{StaticResource MutedTextBrush}"
+                                                   VerticalAlignment="Center"
+                                                   Margin="12,0,0,0"
+                                                   TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                    <ItemsControl ItemsSource="{Binding Steps}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border Background="#FF120E1C"
+                                                        BorderBrush="{StaticResource LineBrush}"
+                                                        BorderThickness="1"
+                                                        Padding="10"
+                                                        Margin="0,0,0,8">
+                                                    <Grid>
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="220" />
+                                                            <ColumnDefinition Width="*" />
+                                                            <ColumnDefinition Width="180" />
+                                                            <ColumnDefinition Width="110" />
+                                                        </Grid.ColumnDefinitions>
+                                                        <TextBlock Grid.Column="0"
+                                                                   Text="{Binding Title}"
+                                                                   Foreground="{StaticResource AccentBrush}"
+                                                                   FontWeight="SemiBold"
+                                                                   VerticalAlignment="Center" />
+                                                        <TextBlock Grid.Column="1"
+                                                                   Text="{Binding Description}"
+                                                                   Foreground="{StaticResource TextBrush}"
+                                                                   TextWrapping="Wrap"
+                                                                   Margin="0,0,12,0" />
+                                                        <TextBlock Grid.Column="2"
+                                                                   Text="{Binding Status}"
+                                                                   Foreground="{StaticResource MutedTextBrush}"
+                                                                   VerticalAlignment="Center"
+                                                                   TextTrimming="CharacterEllipsis"
+                                                                   Margin="0,0,12,0" />
+                                                        <Button Grid.Column="3"
+                                                                Content="Calistir"
+                                                                Command="{Binding Command}" />
+                                                    </Grid>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </DockPanel>
+                            </GroupBox>
+                        </Grid>
+                    </DataTemplate>
+
+                    <DataTemplate DataType="{x:Type vm:QaCenterTabViewModel}">
+                        <Grid Margin="8">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="220" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+
+                            <GroupBox Header="QA Merkezi" Margin="0,0,0,8">
+                                <DockPanel>
+                                    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
+                                        <Button Content="QA Yenile" Command="{Binding RefreshCommand}" MinWidth="88" />
+                                        <Button Content="Test Profilleri" Command="{Binding ExportQaProfilesCommand}" MinWidth="112" />
+                                        <Button Content="Modul Manifest" Command="{Binding ExportModuleManifestCommand}" MinWidth="112" />
+                                        <Button Content="Sablonu Uygula" Command="{Binding ApplyTemplateCommand}" MinWidth="112" />
+                                        <Button Content="Oto Duzelt" Command="{Binding AutoFixCommand}" MinWidth="94" />
+                                        <Button Content="Template Yap" Command="{Binding SaveClientTemplateCommand}" MinWidth="104" />
+                                        <Button Content="Hedefsizleri Kapat" Command="{Binding DisableTargetlessClientsCommand}" MinWidth="132" />
+                                        <Button Content="Akilli Perf" Command="{Binding ApplySmartPerformanceCommand}" MinWidth="96" />
+                                    </StackPanel>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                        </Grid.RowDefinitions>
+                                        <TextBlock Grid.Row="0" Grid.Column="0" Text="{Binding Summary}" Foreground="{StaticResource AccentBrush}" TextWrapping="Wrap" Margin="0,0,12,6" />
+                                        <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding PerformanceSummary}" Foreground="{StaticResource CyanAccentBrush}" TextWrapping="Wrap" Margin="0,0,0,6" />
+                                        <TextBlock Grid.Row="1" Grid.Column="0" Text="{Binding ModuleSummary}" Foreground="{StaticResource MutedTextBrush}" TextWrapping="Wrap" Margin="0,0,12,0" />
+                                        <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding OperationsSummary}" Foreground="{StaticResource MutedTextBrush}" TextWrapping="Wrap" />
+                                    </Grid>
+                                </DockPanel>
+                            </GroupBox>
+
+                            <Grid Grid.Row="1" Margin="0,0,0,8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="2*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <GroupBox Header="Oyun Modul Paketleri" Margin="0,0,8,0">
+                                    <DataGrid ItemsSource="{Binding ModulePacks}"
+                                              AutoGenerateColumns="False"
+                                              IsReadOnly="True"
+                                              CanUserAddRows="False"
+                                              HeadersVisibility="Column">
+                                        <DataGrid.Columns>
+                                            <DataGridTextColumn Header="Modul" Binding="{Binding DisplayName}" Width="150" />
+                                            <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="80" />
+                                            <DataGridTextColumn Header="Runtime" Binding="{Binding ModuleKind}" Width="130" />
+                                            <DataGridTextColumn Header="Preset" Binding="{Binding DefaultPreset}" Width="120" />
+                                            <DataGridTextColumn Header="Setup" Binding="{Binding RecommendedSetup}" Width="*" />
+                                        </DataGrid.Columns>
+                                    </DataGrid>
+                                </GroupBox>
+                                <GroupBox Grid.Column="1" Header="Profil Sablonlari">
+                                    <DockPanel>
+                                        <Border DockPanel.Dock="Bottom"
+                                                BorderBrush="{StaticResource LineBrush}"
+                                                BorderThickness="1"
+                                                Background="#FF120E1C"
+                                                Padding="8"
+                                                Margin="0,8,0,0">
+                                            <TextBlock Text="{Binding SelectedTemplatePreview}"
+                                                       Foreground="{StaticResource MutedTextBrush}"
+                                                       TextWrapping="Wrap" />
+                                        </Border>
+                                        <ListBox ItemsSource="{Binding Templates}"
+                                                 SelectedItem="{Binding SelectedTemplate}"
+                                                 Background="{StaticResource ControlBrush}"
+                                                 BorderBrush="{StaticResource LineBrush}">
+                                            <ListBox.ItemTemplate>
+                                                <DataTemplate>
+                                                    <StackPanel Margin="4">
+                                                        <TextBlock Text="{Binding Name}" Foreground="{StaticResource AccentBrush}" FontWeight="SemiBold" />
+                                                        <TextBlock Text="{Binding ModuleName}" Foreground="{StaticResource CyanAccentBrush}" FontSize="11" />
+                                                        <TextBlock Text="{Binding ClientCountText}" Foreground="{StaticResource MutedTextBrush}" FontSize="11" />
+                                                        <TextBlock Text="{Binding Description}" Foreground="{StaticResource TextBrush}" TextWrapping="Wrap" />
+                                                    </StackPanel>
+                                                </DataTemplate>
+                                            </ListBox.ItemTemplate>
+                                        </ListBox>
+                                    </DockPanel>
+                                </GroupBox>
+                            </Grid>
+
+                            <GroupBox Grid.Row="2" Header="QA Kontrol Listesi">
+                                <DataGrid ItemsSource="{Binding Items}"
+                                          AutoGenerateColumns="False"
+                                          IsReadOnly="True"
+                                          CanUserAddRows="False"
+                                          HeadersVisibility="Column"
+                                          EnableRowVirtualization="True"
+                                          EnableColumnVirtualization="True">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="Durum" Binding="{Binding Status}" Width="76" />
+                                        <DataGridTextColumn Header="Alan" Binding="{Binding Scope}" Width="160" />
+                                        <DataGridTextColumn Header="Mesaj" Binding="{Binding Message}" Width="2*" />
+                                        <DataGridTextColumn Header="Aksiyon" Binding="{Binding Action}" Width="2*" />
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                            </GroupBox>
+                        </Grid>
+                    </DataTemplate>
+
+                    <DataTemplate DataType="{x:Type vm:PresetLibraryTabViewModel}">
+                        <Grid Margin="8">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+
+                            <GroupBox Header="Preset Kutuphanesi" Margin="0,0,0,8">
+                                <DockPanel>
+                                    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
+                                        <Button Content="Secili Clienta Uygula" Command="{Binding ApplySelectedCommand}" MinWidth="132" />
+                                        <Button Content="Tum Clientlara Uygula" Command="{Binding ApplyAllCommand}" MinWidth="138" />
+                                        <Button Content="Secili Clienti Kaydet" Command="{Binding SaveUserPresetCommand}" MinWidth="138" />
+                                        <Button Content="Kisisel Preseti Sil" Command="{Binding DeleteUserPresetCommand}" MinWidth="122" />
+                                        <TextBlock Text="{Binding Summary}"
+                                                   Foreground="{StaticResource MutedTextBrush}"
+                                                   VerticalAlignment="Center"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   Margin="12,0,0,0" />
+                                    </StackPanel>
+                                    <Grid DockPanel.Dock="Top" Margin="0,0,0,8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="220" />
+                                            <ColumnDefinition Width="160" />
+                                            <ColumnDefinition Width="160" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBox Grid.Column="0"
+                                                 Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
+                                                 ToolTip="Preset adi, aciklama, modul veya tag ara"
+                                                 Margin="0,0,8,0" />
+                                        <ComboBox Grid.Column="1"
+                                                  ItemsSource="{Binding SourceFilters}"
+                                                  SelectedItem="{Binding SelectedSourceFilter}"
+                                                  Margin="0,0,8,0" />
+                                        <ComboBox Grid.Column="2"
+                                                  ItemsSource="{Binding TagFilters}"
+                                                  SelectedItem="{Binding SelectedTagFilter}"
+                                                  Margin="0,0,8,0" />
+                                        <TextBlock Grid.Column="3"
+                                                   Text="{Binding FilterSummary}"
+                                                   Foreground="{StaticResource MutedTextBrush}"
+                                                   VerticalAlignment="Center" />
+                                    </Grid>
+                                    <ListBox ItemsSource="{Binding FilteredPresets}"
+                                             SelectedItem="{Binding SelectedPreset}"
+                                             Background="{StaticResource ControlBrush}"
+                                             BorderBrush="{StaticResource LineBrush}"
+                                             ScrollViewer.CanContentScroll="True"
+                                             VirtualizingPanel.IsVirtualizing="True"
+                                             VirtualizingPanel.VirtualizationMode="Recycling">
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border BorderBrush="{StaticResource SubtleLineBrush}" BorderThickness="0,0,0,1" Padding="10">
+                                                    <StackPanel>
+                                                        <StackPanel Orientation="Horizontal">
+                                                            <TextBlock Text="{Binding Name}" Foreground="{StaticResource AccentBrush}" FontWeight="SemiBold" />
+                                                            <TextBlock Text="{Binding SourceText}" Foreground="{StaticResource MutedTextBrush}" Margin="10,0,0,0" />
+                                                            <TextBlock Text="{Binding VersionText}" Foreground="{StaticResource CyanAccentBrush}" Margin="10,0,0,0" />
+                                                        </StackPanel>
+                                                        <TextBlock Text="{Binding MetadataText}" Foreground="{StaticResource CyanAccentBrush}" TextWrapping="Wrap" Margin="0,3,0,0" />
+                                                        <TextBlock Text="{Binding Description}" Foreground="{StaticResource MutedTextBrush}" TextWrapping="Wrap" Margin="0,4,0,0" />
+                                                    </StackPanel>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
+                                </DockPanel>
+                            </GroupBox>
+                        </Grid>
+                    </DataTemplate>
+
+                    <DataTemplate DataType="{x:Type vm:ProfileHistoryTabViewModel}">
+                        <Grid Margin="8">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="2*" />
+                                <RowDefinition Height="*" />
+                                <RowDefinition Height="150" />
+                            </Grid.RowDefinitions>
+
+                            <GroupBox Header="Profil Sagligi" Margin="0,0,0,8">
+                                <DockPanel>
+                                    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
+                                        <Button Content="Kontrol Et" Command="{Binding RefreshHealthCommand}" />
+                                        <Button Content="Otomatik Duzelt" Command="{Binding AutoFixHealthCommand}" MinWidth="110" />
+                                        <TextBlock Text="Hedef, alan, OCR, guard, performans ve template kontrolleri"
+                                                   Foreground="{StaticResource MutedTextBrush}"
+                                                   VerticalAlignment="Center"
+                                                   Margin="12,0,0,0" />
+                                    </StackPanel>
+                                    <DataGrid ItemsSource="{Binding HealthItems}"
+                                              AutoGenerateColumns="False"
+                                              IsReadOnly="True"
+                                              CanUserAddRows="False"
+                                              HeadersVisibility="Column"
+                                              EnableRowVirtualization="True"
+                                              EnableColumnVirtualization="True"
+                                              VirtualizingPanel.IsVirtualizing="True"
+                                              VirtualizingPanel.VirtualizationMode="Recycling"
+                                              ScrollViewer.CanContentScroll="True"
+                                              ScrollViewer.IsDeferredScrollingEnabled="True">
+                                        <DataGrid.Columns>
+                                            <DataGridTextColumn Header="Seviye" Binding="{Binding Severity}" Width="82" />
+                                            <DataGridTextColumn Header="Alan" Binding="{Binding Scope}" Width="120" />
+                                            <DataGridTextColumn Header="Durum" Binding="{Binding Message}" Width="2*" />
+                                            <DataGridTextColumn Header="Aksiyon" Binding="{Binding Action}" Width="2*" />
+                                            <DataGridTemplateColumn Header="" Width="74">
+                                                <DataGridTemplateColumn.CellTemplate>
+                                                    <DataTemplate>
+                                                        <Button Content="Duzelt"
+                                                                Command="{Binding FixCommand}"
+                                                                Visibility="{Binding CanFix, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                                                MinWidth="58"
+                                                                Padding="6,1" />
+                                                    </DataTemplate>
+                                                </DataGridTemplateColumn.CellTemplate>
+                                            </DataGridTemplateColumn>
+                                        </DataGrid.Columns>
+                                    </DataGrid>
+                                </DockPanel>
+                            </GroupBox>
+
+                            <GroupBox Grid.Row="1" Header="Profil Gecmisi">
+                                <DockPanel>
+                                    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
+                                        <Button Content="Yedek Al" Command="{Binding CreateBackupCommand}" />
+                                        <Button Content="Secili Yedege Don" Command="{Binding RestoreSelectedBackupCommand}" MinWidth="126" />
+                                        <Button Content="Diff" Command="{Binding DiffSelectedBackupCommand}" MinWidth="64" />
+                                        <Button Content="Yenile" Command="{Binding RefreshBackupsCommand}" />
+                                        <Button Content="Klasoru Ac" Command="{Binding OpenBackupFolderCommand}" />
+                                        <TextBlock Text="{Binding Summary}"
+                                                   Foreground="{StaticResource MutedTextBrush}"
+                                                   VerticalAlignment="Center"
+                                                   Margin="12,0,0,0" />
+                                    </StackPanel>
+                                    <TextBlock DockPanel.Dock="Top"
+                                               Text="{Binding DiffSummary}"
+                                               Foreground="{StaticResource CyanAccentBrush}"
+                                               TextTrimming="CharacterEllipsis"
+                                               Margin="0,0,0,8" />
+                                    <DataGrid ItemsSource="{Binding Backups}"
+                                              SelectedItem="{Binding SelectedBackup}"
+                                              AutoGenerateColumns="False"
+                                              IsReadOnly="True"
+                                              CanUserAddRows="False"
+                                              HeadersVisibility="Column"
+                                              EnableRowVirtualization="True"
+                                              EnableColumnVirtualization="True"
+                                              VirtualizingPanel.IsVirtualizing="True"
+                                              VirtualizingPanel.VirtualizationMode="Recycling"
+                                              ScrollViewer.CanContentScroll="True"
+                                              ScrollViewer.IsDeferredScrollingEnabled="True">
+                                        <DataGrid.Columns>
+                                            <DataGridTextColumn Header="Yedek" Binding="{Binding Name}" Width="*" />
+                                            <DataGridTextColumn Header="Tarih" Binding="{Binding CreatedAtText}" Width="170" />
+                                            <DataGridTextColumn Header="Boyut" Binding="{Binding SizeText}" Width="90" />
+                                            <DataGridTextColumn Header="Dosya" Binding="{Binding FilePath}" Width="2*" />
+                                        </DataGrid.Columns>
+                                    </DataGrid>
+                                </DockPanel>
+                            </GroupBox>
+                        </Grid>
+                    </DataTemplate>
+
                     <DataTemplate DataType="{x:Type vm:MonitorTabViewModel}">
                         <Grid Margin="8">
                             <Grid.RowDefinitions>
@@ -903,45 +1393,195 @@
                             </Grid.RowDefinitions>
 
                             <GroupBox Header="Client Durumu" Margin="0,0,0,8">
-                                <DataGrid ItemsSource="{Binding Clients}"
-                                          AutoGenerateColumns="False"
-                                          IsReadOnly="True"
-                                          CanUserAddRows="False"
-                                          HeadersVisibility="Column">
-                                    <DataGrid.Columns>
-                                        <DataGridTextColumn Header="Client" Binding="{Binding Name}" Width="160" />
-                                        <DataGridTextColumn Header="Durum" Binding="{Binding Header}" Width="120" />
-                                        <DataGridTemplateColumn Header="HP" Width="*">
-                                            <DataGridTemplateColumn.CellTemplate>
+                                <DockPanel>
+                                    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,6">
+                                        <TextBlock Text="{Binding ClientOverview}"
+                                                   Foreground="{StaticResource AccentBrush}"
+                                                   Margin="0,0,16,0"
+                                                   VerticalAlignment="Center" />
+                                        <TextBlock Text="{Binding FilterOverview}"
+                                                   Foreground="{StaticResource CyanAccentBrush}"
+                                                   Margin="0,0,16,0"
+                                                   VerticalAlignment="Center" />
+                                        <TextBlock Text="{Binding AlertOverview}"
+                                                   Foreground="{StaticResource MutedTextBrush}"
+                                                   VerticalAlignment="Center" />
+                                    </StackPanel>
+                                    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
+                                        <TextBlock Text="Filtre" Foreground="{StaticResource MutedTextBrush}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                        <ComboBox Width="142"
+                                                  ItemsSource="{Binding ClientFilters}"
+                                                  SelectedItem="{Binding SelectedFilter}"
+                                                  Margin="0,0,12,0">
+                                            <ComboBox.ItemTemplate>
                                                 <DataTemplate>
-                                                    <Grid>
-                                                        <Grid.ColumnDefinitions>
-                                                            <ColumnDefinition Width="*" />
-                                                            <ColumnDefinition Width="54" />
-                                                        </Grid.ColumnDefinitions>
-                                                        <ProgressBar Grid.Column="0" Minimum="0" Maximum="100" Height="14" Value="{Binding LastHpPercent, Mode=OneWay}" Margin="0,1,8,0" />
-                                                        <TextBlock Grid.Column="1" Text="{Binding LastHpPercent, StringFormat={}{0:F1}%}" />
-                                                    </Grid>
+                                                    <TextBlock Text="{Binding Converter={StaticResource EnumDisplayConverter}}" />
                                                 </DataTemplate>
-                                            </DataGridTemplateColumn.CellTemplate>
-                                        </DataGridTemplateColumn>
-                                        <DataGridTemplateColumn Header="MP" Width="*">
-                                            <DataGridTemplateColumn.CellTemplate>
-                                                <DataTemplate>
-                                                    <Grid>
-                                                        <Grid.ColumnDefinitions>
-                                                            <ColumnDefinition Width="*" />
-                                                            <ColumnDefinition Width="54" />
-                                                        </Grid.ColumnDefinitions>
-                                                        <ProgressBar Grid.Column="0" Minimum="0" Maximum="100" Height="14" Value="{Binding LastMpPercent, Mode=OneWay}" Margin="0,1,8,0" />
-                                                        <TextBlock Grid.Column="1" Text="{Binding LastMpPercent, StringFormat={}{0:F1}%}" />
-                                                    </Grid>
-                                                </DataTemplate>
-                                            </DataGridTemplateColumn.CellTemplate>
-                                        </DataGridTemplateColumn>
-                                        <DataGridTextColumn Header="Mesaj" Binding="{Binding LastMessage}" Width="2*" />
-                                    </DataGrid.Columns>
-                                </DataGrid>
+                                            </ComboBox.ItemTemplate>
+                                        </ComboBox>
+                                        <TextBlock Text="Ara" Foreground="{StaticResource MutedTextBrush}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                        <TextBox Width="220"
+                                                 Text="{Binding ClientSearchText, UpdateSourceTrigger=PropertyChanged}"
+                                                 ToolTip="Client, grup, hedef veya durum ara" />
+                                    </StackPanel>
+                                    <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                                        <Border Background="#FF120E1C" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" Padding="10,6" Margin="0,0,8,0" MinWidth="112">
+                                            <StackPanel>
+                                                <TextBlock Text="Toplam" Foreground="{StaticResource MutedTextBrush}" FontSize="11" />
+                                                <TextBlock Text="{Binding TotalClientCount}" Foreground="{StaticResource TextBrush}" FontSize="18" FontWeight="SemiBold" />
+                                            </StackPanel>
+                                        </Border>
+                                        <Border Background="#FF120E1C" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" Padding="10,6" Margin="0,0,8,0" MinWidth="112">
+                                            <StackPanel>
+                                                <TextBlock Text="Calisan" Foreground="{StaticResource MutedTextBrush}" FontSize="11" />
+                                                <TextBlock Text="{Binding RunningClientCount}" Foreground="{StaticResource AccentBrush}" FontSize="18" FontWeight="SemiBold" />
+                                            </StackPanel>
+                                        </Border>
+                                        <Border Background="#FF120E1C" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" Padding="10,6" Margin="0,0,8,0" MinWidth="112">
+                                            <StackPanel>
+                                                <TextBlock Text="Aktif" Foreground="{StaticResource MutedTextBrush}" FontSize="11" />
+                                                <TextBlock Text="{Binding EnabledClientCount}" Foreground="{StaticResource TextBrush}" FontSize="18" FontWeight="SemiBold" />
+                                            </StackPanel>
+                                        </Border>
+                                        <Border Background="#FF120E1C" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" Padding="10,6" Margin="0,0,8,0" MinWidth="112">
+                                            <StackPanel>
+                                                <TextBlock Text="Guard" Foreground="{StaticResource MutedTextBrush}" FontSize="11" />
+                                                <TextBlock Text="{Binding GuardClientCount}" Foreground="{StaticResource PurpleAccentBrush}" FontSize="18" FontWeight="SemiBold" />
+                                            </StackPanel>
+                                        </Border>
+                                        <Border Background="#FF120E1C" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" Padding="10,6" Margin="0,0,8,0" MinWidth="112">
+                                            <StackPanel>
+                                                <TextBlock Text="Kritik" Foreground="{StaticResource MutedTextBrush}" FontSize="11" />
+                                                <TextBlock Text="{Binding CriticalClientCount}" Foreground="#FFFF7A7A" FontSize="18" FontWeight="SemiBold" />
+                                            </StackPanel>
+                                        </Border>
+                                        <Border Background="#FF120E1C" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" Padding="10,6" Margin="0,0,8,0" MinWidth="126">
+                                            <StackPanel>
+                                                <TextBlock Text="Ort. loop" Foreground="{StaticResource MutedTextBrush}" FontSize="11" />
+                                                <TextBlock Text="{Binding AverageLoopText}" Foreground="{StaticResource CyanAccentBrush}" FontSize="18" FontWeight="SemiBold" />
+                                            </StackPanel>
+                                        </Border>
+                                        <Border Background="#FF120E1C" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" Padding="10,6" Margin="0,0,8,0" MinWidth="150">
+                                            <StackPanel>
+                                                <TextBlock Text="Perf risk" Foreground="{StaticResource MutedTextBrush}" FontSize="11" />
+                                                <TextBlock Text="{Binding PerformanceRiskText}" Foreground="{StaticResource AccentBrush}" FontSize="18" FontWeight="SemiBold" />
+                                            </StackPanel>
+                                        </Border>
+                                    </WrapPanel>
+                                    <Grid DockPanel.Dock="Top" Margin="0,0,0,8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="1.5*" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="{Binding LastInputOverview}" Foreground="{StaticResource MutedTextBrush}" TextTrimming="CharacterEllipsis" Margin="0,0,12,0" />
+                                        <TextBlock Grid.Column="1" Text="{Binding TargetMissOverview}" Foreground="{StaticResource MutedTextBrush}" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Grid.Column="2" Text="{Binding SlowClientOverview}" Foreground="{StaticResource MutedTextBrush}" TextTrimming="CharacterEllipsis" Margin="12,0,0,0" />
+                                        <TextBlock Grid.Column="3" Text="{Binding PerformanceAdvisorText}" Foreground="{StaticResource AccentBrush}" TextTrimming="CharacterEllipsis" Margin="12,0,0,0" />
+                                    </Grid>
+                                    <DataGrid ItemsSource="{Binding FilteredClients}"
+                                              AutoGenerateColumns="False"
+                                              IsReadOnly="False"
+                                              CanUserAddRows="False"
+                                              HeadersVisibility="Column"
+                                              EnableRowVirtualization="True"
+                                              EnableColumnVirtualization="True"
+                                              VirtualizingPanel.IsVirtualizing="True"
+                                              VirtualizingPanel.VirtualizationMode="Recycling"
+                                              ScrollViewer.CanContentScroll="True"
+                                              ScrollViewer.IsDeferredScrollingEnabled="True">
+                                        <DataGrid.Columns>
+                                            <DataGridTextColumn Header="#" Binding="{Binding ClientNumber}" Width="42" IsReadOnly="True" />
+                                            <DataGridCheckBoxColumn Header="Aktif" Binding="{Binding IsEnabled, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Width="52" />
+                                            <DataGridTextColumn Header="Client" Binding="{Binding Name}" Width="150" IsReadOnly="True" />
+                                            <DataGridTextColumn Header="Grup" Binding="{Binding GroupName}" Width="82" IsReadOnly="True" />
+                                            <DataGridTextColumn Header="Durum" Binding="{Binding StateText}" Width="88" IsReadOnly="True" />
+                                            <DataGridTextColumn Header="Hedef" Binding="{Binding TargetSummary}" Width="180" IsReadOnly="True" />
+                                            <DataGridTemplateColumn Header="HP" Width="*">
+                                                <DataGridTemplateColumn.CellTemplate>
+                                                    <DataTemplate>
+                                                        <Grid>
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="*" />
+                                                                <ColumnDefinition Width="54" />
+                                                            </Grid.ColumnDefinitions>
+                                                            <ProgressBar Grid.Column="0" Minimum="0" Maximum="100" Height="14" Value="{Binding LastHpPercent, Mode=OneWay}" Margin="0,1,8,0" />
+                                                            <TextBlock Grid.Column="1" Text="{Binding LastHpPercent, StringFormat={}{0:F1}%}" />
+                                                        </Grid>
+                                                    </DataTemplate>
+                                                </DataGridTemplateColumn.CellTemplate>
+                                            </DataGridTemplateColumn>
+                                            <DataGridTemplateColumn Header="MP" Width="*">
+                                                <DataGridTemplateColumn.CellTemplate>
+                                                    <DataTemplate>
+                                                        <Grid>
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="*" />
+                                                                <ColumnDefinition Width="54" />
+                                                            </Grid.ColumnDefinitions>
+                                                            <ProgressBar Grid.Column="0" Minimum="0" Maximum="100" Height="14" Value="{Binding LastMpPercent, Mode=OneWay}" Margin="0,1,8,0" />
+                                                            <TextBlock Grid.Column="1" Text="{Binding LastMpPercent, StringFormat={}{0:F1}%}" />
+                                                        </Grid>
+                                                    </DataTemplate>
+                                                </DataGridTemplateColumn.CellTemplate>
+                                            </DataGridTemplateColumn>
+                                            <DataGridTextColumn Header="Mekanik" Binding="{Binding GuardStateText}" Width="120" IsReadOnly="True" />
+                                            <DataGridTextColumn Header="Son input" Binding="{Binding LastInputText}" Width="110" IsReadOnly="True" />
+                                            <DataGridTextColumn Header="Loop" Binding="{Binding LastLoopText}" Width="70" IsReadOnly="True" />
+                                            <DataGridTextColumn Header="Perf" Binding="{Binding PerformanceBadgeText}" Width="64" IsReadOnly="True" />
+                                            <DataGridTextColumn Header="Cap" Binding="{Binding LastCaptureText}" Width="58" IsReadOnly="True" />
+                                            <DataGridTextColumn Header="OCR" Binding="{Binding LastOcrText}" Width="58" IsReadOnly="True" />
+                                            <DataGridTextColumn Header="Input#" Binding="{Binding TotalInputsText}" Width="58" IsReadOnly="True" />
+                                            <DataGridTextColumn Header="Hedef son" Binding="{Binding LastTargetSeenText}" Width="72" IsReadOnly="True" />
+                                            <DataGridTextColumn Header="Mesaj" Binding="{Binding LastMessage}" Width="170" IsReadOnly="True" />
+                                            <DataGridTemplateColumn Header="Aksiyon" Width="345">
+                                                <DataGridTemplateColumn.CellTemplate>
+                                                    <DataTemplate>
+                                                        <StackPanel Orientation="Horizontal">
+                                                            <Button Content="{Binding StartStopText}"
+                                                                    Command="{Binding StartStopCommand}"
+                                                                    MinWidth="66"
+                                                                    Padding="6,1"
+                                                                    Margin="0,0,4,0" />
+                                                            <Button Content="Ayar"
+                                                                    Command="{Binding DataContext.CopyClientSettingsCommand, RelativeSource={RelativeSource AncestorType=TabControl}}"
+                                                                    CommandParameter="{Binding}"
+                                                                    MinWidth="48"
+                                                                    Padding="6,1"
+                                                                    Margin="0,0,4,0" />
+                                                            <Button Content="Kopyala"
+                                                                    Command="{Binding DataContext.DuplicateClientCommand, RelativeSource={RelativeSource AncestorType=TabControl}}"
+                                                                    CommandParameter="{Binding}"
+                                                                    MinWidth="62"
+                                                                    Padding="6,1"
+                                                                    Margin="0,0,4,0" />
+                                                            <Button Content="Up"
+                                                                    Command="{Binding DataContext.MoveClientUpCommand, RelativeSource={RelativeSource AncestorType=TabControl}}"
+                                                                    CommandParameter="{Binding}"
+                                                                    MinWidth="36"
+                                                                    Padding="6,1"
+                                                                    Margin="0,0,4,0" />
+                                                            <Button Content="Dn"
+                                                                    Command="{Binding DataContext.MoveClientDownCommand, RelativeSource={RelativeSource AncestorType=TabControl}}"
+                                                                    CommandParameter="{Binding}"
+                                                                    MinWidth="36"
+                                                                    Padding="6,1"
+                                                                    Margin="0,0,4,0" />
+                                                            <Button Content="Sil"
+                                                                    Command="{Binding DataContext.RemoveClientCommand, RelativeSource={RelativeSource AncestorType=TabControl}}"
+                                                                    CommandParameter="{Binding}"
+                                                                    MinWidth="42"
+                                                                    Padding="6,1"
+                                                                    Background="#FF321625"
+                                                                    BorderBrush="{StaticResource PurpleAccentBrush}" />
+                                                        </StackPanel>
+                                                    </DataTemplate>
+                                                </DataGridTemplateColumn.CellTemplate>
+                                            </DataGridTemplateColumn>
+                                        </DataGrid.Columns>
+                                    </DataGrid>
+                                </DockPanel>
                             </GroupBox>
 
                             <GroupBox Grid.Row="1" Header="Parti Izle">
@@ -949,7 +1589,13 @@
                                           AutoGenerateColumns="False"
                                           IsReadOnly="True"
                                           CanUserAddRows="False"
-                                          HeadersVisibility="Column">
+                                          HeadersVisibility="Column"
+                                          EnableRowVirtualization="True"
+                                          EnableColumnVirtualization="True"
+                                          VirtualizingPanel.IsVirtualizing="True"
+                                          VirtualizingPanel.VirtualizationMode="Recycling"
+                                          ScrollViewer.CanContentScroll="True"
+                                          ScrollViewer.IsDeferredScrollingEnabled="True">
                                     <DataGrid.RowStyle>
                                         <Style TargetType="DataGridRow">
                                             <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
@@ -990,12 +1636,39 @@
                                     </DataGrid.Columns>
                                 </DataGrid>
                             </GroupBox>
+
+                            <GroupBox Grid.Row="2" Header="Performans Gecmisi" Margin="0,8,0,0">
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Top"
+                                               Text="{Binding PerformanceHistorySummary}"
+                                               Foreground="{StaticResource MutedTextBrush}"
+                                               TextWrapping="Wrap"
+                                               Margin="0,0,0,6" />
+                                    <DataGrid ItemsSource="{Binding PerformanceHistory}"
+                                              AutoGenerateColumns="False"
+                                              IsReadOnly="True"
+                                              CanUserAddRows="False"
+                                              HeadersVisibility="Column"
+                                              EnableRowVirtualization="True"
+                                              ScrollViewer.CanContentScroll="True"
+                                              ScrollViewer.IsDeferredScrollingEnabled="True">
+                                        <DataGrid.Columns>
+                                            <DataGridTextColumn Header="Saat" Binding="{Binding TimeText}" Width="80" />
+                                            <DataGridTextColumn Header="Risk" Binding="{Binding RiskText}" Width="80" />
+                                            <DataGridTextColumn Header="Ort. Loop" Binding="{Binding AverageLoopText}" Width="100" />
+                                            <DataGridTextColumn Header="Yavas" Binding="{Binding SlowClientText}" Width="100" />
+                                            <DataGridTextColumn Header="Calisan" Binding="{Binding RunningClientText}" Width="100" />
+                                        </DataGrid.Columns>
+                                    </DataGrid>
+                                </DockPanel>
+                            </GroupBox>
                         </Grid>
                     </DataTemplate>
 
                     <DataTemplate DataType="{x:Type vm:AccountTabViewModel}">
                         <Grid Margin="8">
                             <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
                                 <RowDefinition Height="Auto" />
                                 <RowDefinition Height="Auto" />
                                 <RowDefinition Height="*" />
@@ -1008,6 +1681,9 @@
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
                                     <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
                                         <RowDefinition Height="Auto" />
                                         <RowDefinition Height="Auto" />
                                         <RowDefinition Height="Auto" />
@@ -1030,7 +1706,9 @@
                                     <TextBlock Grid.Row="5" Grid.Column="0" Text="Client hakki" Foreground="{StaticResource MutedTextBrush}" Margin="0,0,8,6" />
                                     <TextBlock Grid.Row="5" Grid.Column="1" Text="{Binding ClientEntitlement}" Margin="0,0,0,6" TextWrapping="Wrap" />
                                     <TextBlock Grid.Row="6" Grid.Column="0" Text="Oturum" Foreground="{StaticResource MutedTextBrush}" Margin="0,0,8,0" />
-                                    <TextBlock Grid.Row="6" Grid.Column="1" Text="{Binding SessionState}" TextWrapping="Wrap" />
+                                    <TextBlock Grid.Row="6" Grid.Column="1" Text="{Binding SessionState}" TextWrapping="Wrap" Margin="0,0,0,6" />
+                                    <TextBlock Grid.Row="7" Grid.Column="0" Text="Uygulama" Foreground="{StaticResource MutedTextBrush}" Margin="0,0,8,0" />
+                                    <TextBlock Grid.Row="7" Grid.Column="1" Text="{Binding AppVersion}" FontFamily="Consolas" />
                                 </Grid>
                             </GroupBox>
 
@@ -1060,7 +1738,141 @@
                                 </Grid>
                             </GroupBox>
 
-                            <GroupBox Grid.Row="2" Header="Durum">
+                            <GroupBox Grid.Row="2" Header="Bakim" Margin="0,0,0,8">
+                                <Grid Margin="8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+
+                                    <Button Grid.Row="0"
+                                            Grid.Column="0"
+                                            Content="Guncelleme Kontrol"
+                                            Command="{Binding CheckUpdateCommand}"
+                                            MinWidth="132"
+                                            Margin="0,0,8,0" />
+                                    <Button Grid.Row="0"
+                                            Grid.Column="1"
+                                            Content="Paketi Ac"
+                                            Command="{Binding OpenUpdateCommand}"
+                                            MinWidth="82"
+                                            Margin="0,0,8,0" />
+                                    <Button Grid.Row="0"
+                                            Grid.Column="2"
+                                            Content="Indir / Kur"
+                                            Command="{Binding DownloadUpdateCommand}"
+                                            MinWidth="92"
+                                            Margin="0,0,8,0" />
+                                    <Button Grid.Row="0"
+                                            Grid.Column="3"
+                                            Content="Diagnostics Zip"
+                                            Command="{Binding ExportDiagnosticsCommand}"
+                                            MinWidth="112"
+                                            Margin="0,0,12,0" />
+                                    <TextBlock Grid.Row="0"
+                                               Grid.Column="4"
+                                               Text="{Binding UpdateStatus}"
+                                               VerticalAlignment="Center"
+                                               Foreground="{StaticResource MutedTextBrush}"
+                                               TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Grid.Row="1"
+                                               Grid.Column="0"
+                                               Grid.ColumnSpan="5"
+                                               Text="{Binding UpdateStage}"
+                                               Foreground="{StaticResource CyanAccentBrush}"
+                                               TextWrapping="Wrap"
+                                               Margin="0,8,0,0" />
+                                    <TextBlock Grid.Row="2"
+                                               Grid.Column="0"
+                                               Grid.ColumnSpan="5"
+                                               Text="{Binding UpdateDetail}"
+                                               Foreground="{StaticResource AccentBrush}"
+                                               TextWrapping="Wrap"
+                                               Margin="0,8,0,0" />
+                                    <TextBlock Grid.Row="3"
+                                               Grid.Column="0"
+                                               Grid.ColumnSpan="5"
+                                               Text="{Binding UpdateNotes}"
+                                               Foreground="{StaticResource MutedTextBrush}"
+                                               TextWrapping="Wrap"
+                                               Margin="0,8,0,0" />
+                                    <TextBlock Grid.Row="4"
+                                               Grid.Column="0"
+                                               Grid.ColumnSpan="5"
+                                               Text="{Binding UpdateManifestSource}"
+                                               Foreground="{StaticResource MutedTextBrush}"
+                                               TextWrapping="Wrap"
+                                               FontFamily="Consolas"
+                                               Margin="0,8,0,0" />
+                                    <DockPanel Grid.Row="5"
+                                               Grid.Column="0"
+                                               Grid.ColumnSpan="5"
+                                               Margin="0,8,0,0">
+                                        <Button DockPanel.Dock="Left"
+                                                Content="Staging Ac"
+                                                Command="{Binding OpenUpdateStagingFolderCommand}"
+                                                MinWidth="88"
+                                                Margin="0,0,8,0" />
+                                        <TextBlock Text="{Binding UpdateStagingDirectory}"
+                                                   Foreground="{StaticResource MutedTextBrush}"
+                                                   TextWrapping="Wrap"
+                                                   FontFamily="Consolas" />
+                                    </DockPanel>
+                                    <DockPanel Grid.Row="6"
+                                               Grid.Column="0"
+                                               Grid.ColumnSpan="5"
+                                               Margin="0,8,0,0">
+                                        <Button DockPanel.Dock="Left"
+                                                Content="Backup Ac"
+                                                Command="{Binding OpenUpdateBackupFolderCommand}"
+                                                MinWidth="88"
+                                                Margin="0,0,8,0" />
+                                        <TextBlock Text="{Binding UpdateBackupDirectory}"
+                                                   Foreground="{StaticResource MutedTextBrush}"
+                                                   TextWrapping="Wrap"
+                                                   FontFamily="Consolas" />
+                                    </DockPanel>
+                                    <TextBlock Grid.Row="7"
+                                               Grid.Column="0"
+                                               Grid.ColumnSpan="5"
+                                               Text="{Binding LatestUpdateBackup}"
+                                               Foreground="{StaticResource AccentBrush}"
+                                               TextWrapping="Wrap"
+                                               FontFamily="Consolas"
+                                               Margin="0,8,0,0" />
+                                    <TextBlock Grid.Row="8"
+                                               Grid.Column="0"
+                                               Grid.ColumnSpan="5"
+                                               Text="{Binding PreparedUpdatePath}"
+                                               Foreground="{StaticResource MutedTextBrush}"
+                                               TextWrapping="Wrap"
+                                               FontFamily="Consolas"
+                                               Margin="0,8,0,0" />
+                                    <TextBlock Grid.Row="9"
+                                               Grid.Column="0"
+                                               Grid.ColumnSpan="5"
+                                               Text="{Binding UpdateHistorySummary}"
+                                               Foreground="{StaticResource CyanAccentBrush}"
+                                               TextWrapping="Wrap"
+                                               Margin="0,8,0,0" />
+                                </Grid>
+                            </GroupBox>
+
+                            <GroupBox Grid.Row="3" Header="Durum">
                                 <DockPanel Margin="8">
                                     <Button DockPanel.Dock="Right"
                                             Content="Cikis Yap"
@@ -1236,7 +2048,15 @@
             </TabControl>
 
             <GroupBox Grid.Row="1" Header="Kayitlar" Margin="0,12,0,0">
-                <DataGrid ItemsSource="{Binding Log.Entries}" AutoGenerateColumns="False" IsReadOnly="True">
+                <DataGrid ItemsSource="{Binding Log.Entries}"
+                          AutoGenerateColumns="False"
+                          IsReadOnly="True"
+                          EnableRowVirtualization="True"
+                          EnableColumnVirtualization="True"
+                          VirtualizingPanel.IsVirtualizing="True"
+                          VirtualizingPanel.VirtualizationMode="Recycling"
+                          ScrollViewer.CanContentScroll="True"
+                          ScrollViewer.IsDeferredScrollingEnabled="True">
                     <DataGrid.Columns>
                         <DataGridTextColumn Header="Saat" Binding="{Binding Time, StringFormat={}{0:HH:mm:ss}}" Width="80" />
                         <DataGridTextColumn Header="Seviye" Binding="{Binding Level}" Width="70" />

@@ -23,13 +23,17 @@ public sealed class ClientViewModel : ObservableObject
     private readonly ITextOcrService _ocr;
     private readonly ILogSink _log;
     private readonly ILicenseGate _licenseGate;
+    private readonly Func<UiPerformanceMode> _getUiPerformanceMode;
     private readonly DispatcherTimer _previewTimer;
     private readonly ClientAutomationWorker _worker;
     private WindowCandidate? _selectedWindow;
     private bool _isRunning;
     private bool _isPreviewActive;
     private bool _previewUpdating;
+    private bool _statsUpdateQueued;
     private bool _blinkVisible = true;
+    private bool _lastDisplayedCaptchaDetected;
+    private DateTimeOffset _lastUiStatsUpdateAt = DateTimeOffset.MinValue;
     private SelectedAreasOverlayWindow? _selectedAreasWindow;
     private double _lastHpPercent;
     private double _lastMpPercent;
@@ -40,9 +44,17 @@ public sealed class ClientViewModel : ObservableObject
     private string _lastInputText = "-";
     private string _lastInputAtText = "-";
     private string _lastLoopText = "-";
+    private string _performanceBadgeText = "Perf -";
+    private string _lastCaptureText = "-";
+    private string _lastOcrText = "-";
+    private string _totalInputsText = "0";
+    private string _lastTargetSeenText = "-";
     private string _lastErrorText = "-";
     private ImageSource? _hpPreview;
     private ImageSource? _mpPreview;
+    private ImageSource? _targetOcrPreview;
+    private ImageSource? _guardPreview;
+    private string _ocrCalibrationSummary = "OCR kalibrasyon bekliyor";
     private DateTimeOffset? _lastGuardAlertAt;
     private DateTimeOffset _lastCriticalHpAlertAt = DateTimeOffset.MinValue;
 
@@ -57,7 +69,8 @@ public sealed class ClientViewModel : ObservableObject
         ISelectionOverlayService selection,
         IWindowHandlePickerService hwndPicker,
         ILogSink log,
-        ILicenseGate licenseGate)
+        ILicenseGate licenseGate,
+        Func<UiPerformanceMode>? getUiPerformanceMode = null)
     {
         Profile = profile;
         _targeting = targeting;
@@ -68,6 +81,7 @@ public sealed class ClientViewModel : ObservableObject
         _ocr = ocr;
         _log = log;
         _licenseGate = licenseGate;
+        _getUiPerformanceMode = getUiPerformanceMode ?? (() => UiPerformanceMode.Dengeli);
         _worker = new ClientAutomationWorker(targeting, capture, ocr, input, log, licenseGate);
 
         Hp = new BarWatcherViewModel(profile.Hp);
@@ -90,6 +104,7 @@ public sealed class ClientViewModel : ObservableObject
         CalibrateMpCommand = new AsyncRelayCommand(() => CalibrateBarAsync(Mp));
         PickTargetNameAreaCommand = new AsyncRelayCommand(PickTargetNameAreaAsync);
         TestTargetOcrCommand = new AsyncRelayCommand(TestTargetOcrAsync);
+        RunOcrCalibrationCommand = new AsyncRelayCommand(RunOcrCalibrationAsync);
         ShowSelectedAreasCommand = new RelayCommand(ShowSelectedAreas, () => Profile.Target.HasTarget);
         HideSelectedAreasCommand = new RelayCommand(HideSelectedAreas, () => _selectedAreasWindow is not null);
         PickClickPointCommand = new AsyncRelayCommand(PickClickPointAsync, p => p is ClickSlotViewModel);
@@ -102,11 +117,12 @@ public sealed class ClientViewModel : ObservableObject
         LastHpPercent = profile.Stats.LastHpPercent;
         LastMpPercent = profile.Stats.LastMpPercent;
         LastMessage = profile.Stats.LastMessage;
+        _lastDisplayedCaptchaDetected = profile.Stats.CaptchaDetected;
         ApplyRuntimeStats(profile.Stats);
 
         _previewTimer = new DispatcherTimer
         {
-            Interval = ResolvePreviewInterval(profile.PerformanceMode)
+            Interval = ResolvePreviewInterval(profile.PerformanceMode, _getUiPerformanceMode())
         };
         _previewTimer.Tick += async (_, _) => await UpdatePreviewAsync().ConfigureAwait(true);
     }
@@ -133,6 +149,7 @@ public sealed class ClientViewModel : ObservableObject
     public ICommand CalibrateMpCommand { get; }
     public ICommand PickTargetNameAreaCommand { get; }
     public ICommand TestTargetOcrCommand { get; }
+    public ICommand RunOcrCalibrationCommand { get; }
     public ICommand ShowSelectedAreasCommand { get; }
     public ICommand HideSelectedAreasCommand { get; }
     public ICommand PickClickPointCommand { get; }
@@ -148,6 +165,20 @@ public sealed class ClientViewModel : ObservableObject
         set { if (Profile.Name != value) { Profile.Name = value; OnPropertyChanged(); OnPropertyChanged(nameof(Header)); } }
     }
 
+    public string GroupName
+    {
+        get => Profile.GroupName;
+        set
+        {
+            var next = string.IsNullOrWhiteSpace(value) ? "Farm" : value.Trim();
+            if (Profile.GroupName != next)
+            {
+                Profile.GroupName = next;
+                OnPropertyChanged();
+            }
+        }
+    }
+
     public bool IsEnabled
     {
         get => Profile.IsEnabled;
@@ -157,6 +188,7 @@ public sealed class ClientViewModel : ObservableObject
             {
                 Profile.IsEnabled = value;
                 OnPropertyChanged();
+                NotifyStateChanged();
                 (StartStopCommand as AsyncRelayCommand)?.RaiseCanExecuteChanged();
             }
         }
@@ -170,7 +202,7 @@ public sealed class ClientViewModel : ObservableObject
             if (Profile.PerformanceMode != value)
             {
                 Profile.PerformanceMode = value;
-                _previewTimer.Interval = ResolvePreviewInterval(value);
+                _previewTimer.Interval = ResolvePreviewInterval(value, _getUiPerformanceMode());
                 OnPropertyChanged();
             }
         }
@@ -200,6 +232,7 @@ public sealed class ClientViewModel : ObservableObject
                 OnPropertyChanged(nameof(StartStopText));
                 OnPropertyChanged(nameof(Header));
                 OnPropertyChanged(nameof(StatusBrush));
+                NotifyStateChanged();
                 (ContinueAfterGuardCommand as AsyncRelayCommand)?.RaiseCanExecuteChanged();
             }
         }
@@ -208,13 +241,25 @@ public sealed class ClientViewModel : ObservableObject
     public double LastHpPercent
     {
         get => _lastHpPercent;
-        private set => SetProperty(ref _lastHpPercent, value);
+        private set
+        {
+            if (SetProperty(ref _lastHpPercent, value))
+            {
+                OnPropertyChanged(nameof(IsCritical));
+            }
+        }
     }
 
     public double LastMpPercent
     {
         get => _lastMpPercent;
-        private set => SetProperty(ref _lastMpPercent, value);
+        private set
+        {
+            if (SetProperty(ref _lastMpPercent, value))
+            {
+                OnPropertyChanged(nameof(IsCritical));
+            }
+        }
     }
 
     public string LastMessage
@@ -235,6 +280,18 @@ public sealed class ClientViewModel : ObservableObject
         private set => SetProperty(ref _mpPreview, value);
     }
 
+    public ImageSource? TargetOcrPreview
+    {
+        get => _targetOcrPreview;
+        private set => SetProperty(ref _targetOcrPreview, value);
+    }
+
+    public ImageSource? GuardPreview
+    {
+        get => _guardPreview;
+        private set => SetProperty(ref _guardPreview, value);
+    }
+
     public string HpReadout
     {
         get => _hpReadout;
@@ -251,6 +308,12 @@ public sealed class ClientViewModel : ObservableObject
     {
         get => _targetOcrReadout;
         private set => SetProperty(ref _targetOcrReadout, value);
+    }
+
+    public string OcrCalibrationSummary
+    {
+        get => _ocrCalibrationSummary;
+        private set => SetProperty(ref _ocrCalibrationSummary, value);
     }
 
     public string LastInputText
@@ -271,6 +334,36 @@ public sealed class ClientViewModel : ObservableObject
         private set => SetProperty(ref _lastLoopText, value);
     }
 
+    public string PerformanceBadgeText
+    {
+        get => _performanceBadgeText;
+        private set => SetProperty(ref _performanceBadgeText, value);
+    }
+
+    public string LastCaptureText
+    {
+        get => _lastCaptureText;
+        private set => SetProperty(ref _lastCaptureText, value);
+    }
+
+    public string LastOcrText
+    {
+        get => _lastOcrText;
+        private set => SetProperty(ref _lastOcrText, value);
+    }
+
+    public string TotalInputsText
+    {
+        get => _totalInputsText;
+        private set => SetProperty(ref _totalInputsText, value);
+    }
+
+    public string LastTargetSeenText
+    {
+        get => _lastTargetSeenText;
+        private set => SetProperty(ref _lastTargetSeenText, value);
+    }
+
     public string LastErrorText
     {
         get => _lastErrorText;
@@ -280,6 +373,16 @@ public sealed class ClientViewModel : ObservableObject
     public string Header => Name;
     public bool ShowStatusDot => true;
     public Brush StatusBrush => IsRunning ? Brushes.LimeGreen : Brushes.IndianRed;
+    public string StateText => IsRunning
+        ? "Calisiyor"
+        : IsEnabled
+            ? Profile.Target.HasTarget ? "Hazir" : "Hedef yok"
+            : "Pasif";
+    public string ClientNumber => $"#{Profile.Index}";
+    public string GuardStateText => Profile.Stats.CaptchaDetected ? "Mekanik bekliyor" : "-";
+    public string TargetSummary => string.IsNullOrWhiteSpace(Profile.Target.Title)
+        ? "-"
+        : $"{Profile.Target.Title} ({Profile.Target.ProcessName})";
     public bool IsCritical => (Hp.IsEnabled && LastHpPercent > 0 && LastHpPercent <= Hp.ThresholdPercent)
         || (Mp.IsEnabled && LastMpPercent > 0 && LastMpPercent <= Mp.ThresholdPercent);
     public bool BlinkVisible
@@ -291,6 +394,12 @@ public sealed class ClientViewModel : ObservableObject
     public string TargetTitle => string.IsNullOrWhiteSpace(Profile.Target.Title) ? "Hedef seçilmedi" : Profile.Target.Title;
     public string TargetHwnd => Profile.Target.HasTarget ? $"ana 0x{Profile.Target.RootHwnd:X} / görüntü 0x{Profile.Target.RenderHwnd:X}" : "-";
     public string TargetSize => Profile.Target.ClientWidth > 0 ? $"{Profile.Target.ClientWidth} x {Profile.Target.ClientHeight}" : "-";
+
+    public void NotifyProfileOrderChanged()
+    {
+        OnPropertyChanged(nameof(ClientNumber));
+        OnPropertyChanged(nameof(Header));
+    }
 
     public void RefreshWindows()
     {
@@ -473,12 +582,54 @@ public sealed class ClientViewModel : ObservableObject
         try
         {
             using var frame = _capture.Capture(target);
+            TargetOcrPreview = ToImageSource(CreateAreaPreview(frame, AutoAttack.Model.TargetNameArea));
             var text = await _ocr.ReadTextAsync(frame, AutoAttack.Model.TargetNameArea, CancellationToken.None).ConfigureAwait(true);
             TargetOcrReadout = string.IsNullOrWhiteSpace(text) ? "Okunamadi" : text;
+            OcrCalibrationSummary = $"Mob OCR: {TargetOcrReadout}";
         }
         catch
         {
             TargetOcrReadout = "OCR okunamadi";
+            OcrCalibrationSummary = "Mob OCR okunamadi";
+        }
+    }
+
+    private async Task RunOcrCalibrationAsync()
+    {
+        if (!TryResolveTarget(out var target))
+        {
+            return;
+        }
+
+        if (!_ocr.IsAvailable)
+        {
+            OcrCalibrationSummary = "OCR hazir degil";
+            return;
+        }
+
+        try
+        {
+            using var frame = _capture.Capture(target);
+            TargetOcrPreview = ToImageSource(CreateAreaPreview(frame, AutoAttack.Model.TargetNameArea));
+            GuardPreview = CaptchaGuard.Model.Area.IsEmpty
+                ? null
+                : ToImageSource(CreateAreaPreview(frame, CaptchaGuard.Model.Area));
+
+            var targetText = await _ocr.ReadTextAsync(frame, AutoAttack.Model.TargetNameArea, CancellationToken.None).ConfigureAwait(true);
+            TargetOcrReadout = string.IsNullOrWhiteSpace(targetText) ? "Mob OCR okunamadi" : targetText;
+
+            var guardDetection = await CaptchaGuardDetector.DetectAsync(_ocr, frame, CaptchaGuard.Model, CancellationToken.None).ConfigureAwait(true);
+            var guardText = guardDetection.IsDetected
+                ? $"Mekanik sinyal: {FormatGuardReadout(guardDetection.Text, guardDetection.MatchedSignal)}"
+                : string.IsNullOrWhiteSpace(guardDetection.Text)
+                    ? "Mekanik OCR okunamadi"
+                    : $"Mekanik sinyal yok: {FormatGuardReadout(guardDetection.Text, string.Empty)}";
+            CaptchaGuard.SetResult(guardText);
+            OcrCalibrationSummary = $"Mob: {TargetOcrReadout} | {guardText}";
+        }
+        catch (Exception ex)
+        {
+            OcrCalibrationSummary = $"Kalibrasyon hatasi: {ex.Message}";
         }
     }
 
@@ -513,18 +664,22 @@ public sealed class ClientViewModel : ObservableObject
         try
         {
             using var frame = _capture.Capture(target);
+            GuardPreview = CaptchaGuard.Model.Area.IsEmpty
+                ? null
+                : ToImageSource(CreateAreaPreview(frame, CaptchaGuard.Model.Area));
             var detection = await CaptchaGuardDetector.DetectAsync(_ocr, frame, CaptchaGuard.Model, CancellationToken.None).ConfigureAwait(true);
             if (detection.IsDetected)
             {
+                var readout = FormatGuardReadout(detection.Text, detection.MatchedSignal);
                 CaptchaGuard.SetResult(detection.IsMathLike
-                    ? $"Mekanik sinyali bulundu: {detection.MatchedSignal} (matematikli)"
-                    : $"Mekanik sinyali bulundu: {detection.MatchedSignal}");
+                    ? $"Mekanik sinyali bulundu: {readout} (matematikli)"
+                    : $"Mekanik sinyali bulundu: {readout}");
                 return;
             }
 
             CaptchaGuard.SetResult(string.IsNullOrWhiteSpace(detection.Text)
                 ? "Metin okunamadi"
-                : "Okundu, mekanik sinyali yok");
+                : $"Okundu, sinyal yok: {FormatGuardReadout(detection.Text, string.Empty)}");
         }
         catch (Exception ex)
         {
@@ -711,10 +866,32 @@ public sealed class ClientViewModel : ObservableObject
         var dispatcher = Application.Current.Dispatcher;
         if (!dispatcher.CheckAccess())
         {
-            dispatcher.Invoke(() => UpdateStats(stats));
+            if (_statsUpdateQueued)
+            {
+                return;
+            }
+
+            _statsUpdateQueued = true;
+            dispatcher.InvokeAsync(() =>
+            {
+                _statsUpdateQueued = false;
+                UpdateStats(Profile.Stats);
+            }, DispatcherPriority.Background);
             return;
         }
 
+        var now = DateTimeOffset.UtcNow;
+        var isImportant = stats.IsRunning != IsRunning
+            || stats.CaptchaDetected
+            || !string.IsNullOrWhiteSpace(stats.LastError);
+        if (!isImportant && now - _lastUiStatsUpdateAt < ResolveStatsUiInterval(Profile.PerformanceMode, _getUiPerformanceMode()))
+        {
+            return;
+        }
+
+        _lastUiStatsUpdateAt = now;
+        var wasCritical = IsCritical;
+        var wasCaptchaDetected = _lastDisplayedCaptchaDetected;
         IsRunning = stats.IsRunning;
         LastHpPercent = stats.LastHpPercent;
         LastMpPercent = stats.LastMpPercent;
@@ -735,8 +912,30 @@ public sealed class ClientViewModel : ObservableObject
 
         TryPlayAlerts(stats);
         (ContinueAfterGuardCommand as AsyncRelayCommand)?.RaiseCanExecuteChanged();
-        BlinkVisible = !IsCritical || !BlinkVisible;
-        OnPropertyChanged(nameof(IsCritical));
+        if (IsCritical)
+        {
+            BlinkVisible = !BlinkVisible;
+        }
+        else
+        {
+            BlinkVisible = true;
+        }
+
+        if (wasCritical != IsCritical)
+        {
+            OnPropertyChanged(nameof(IsCritical));
+        }
+
+        _lastDisplayedCaptchaDetected = stats.CaptchaDetected;
+        if (wasCaptchaDetected != stats.CaptchaDetected)
+        {
+            OnPropertyChanged(nameof(GuardStateText));
+        }
+
+        if (isImportant)
+        {
+            NotifyStateChanged();
+        }
     }
 
     private void ApplyRuntimeStats(ClientRuntimeStats stats)
@@ -746,6 +945,19 @@ public sealed class ClientViewModel : ObservableObject
             ? "-"
             : stats.LastInputAt.ToLocalTime().ToString("HH:mm:ss");
         LastLoopText = stats.LastLoopMs <= 0 ? "-" : $"{stats.LastLoopMs} ms";
+        PerformanceBadgeText = stats.LastLoopMs switch
+        {
+            <= 0 => "Perf -",
+            >= 160 => "Yuksek",
+            >= 100 => "Orta",
+            _ => "Iyi"
+        };
+        LastCaptureText = stats.LastCaptureMs <= 0 ? "-" : $"{stats.LastCaptureMs} ms";
+        LastOcrText = stats.LastOcrMs <= 0 ? "-" : $"{stats.LastOcrMs} ms";
+        TotalInputsText = stats.TotalInputsSent.ToString();
+        LastTargetSeenText = stats.LastTargetSeenAt == default
+            ? "-"
+            : stats.LastTargetSeenAt.ToLocalTime().ToString("HH:mm:ss");
         LastErrorText = string.IsNullOrWhiteSpace(stats.LastError) ? "-" : stats.LastError;
     }
 
@@ -755,6 +967,7 @@ public sealed class ClientViewModel : ObservableObject
         Profile.Stats.LastCaptchaText = string.Empty;
         Profile.Stats.CaptchaDetectedAt = null;
         CaptchaGuard.SetResult("Devam ediyor");
+        OnPropertyChanged(nameof(GuardStateText));
         await StartAsync().ConfigureAwait(true);
     }
 
@@ -780,6 +993,8 @@ public sealed class ClientViewModel : ObservableObject
         {
             HpPreview = null;
             MpPreview = null;
+            TargetOcrPreview = null;
+            GuardPreview = null;
             HpReadout = "-";
             MpReadout = "-";
             return;
@@ -790,6 +1005,8 @@ public sealed class ClientViewModel : ObservableObject
         {
             var hpArea = Hp.Model.Area;
             var mpArea = Mp.Model.Area;
+            var targetOcrArea = AutoAttack.Model.TargetNameArea;
+            var guardArea = CaptchaGuard.Model.Area;
             var hpSettings = Hp.Model;
             var mpSettings = Mp.Model;
             var preview = await Task.Run(() =>
@@ -799,6 +1016,8 @@ public sealed class ClientViewModel : ObservableObject
                 {
                     Hp = CreatePreview(frame, hpArea, hpSettings.ThresholdPercent),
                     Mp = CreatePreview(frame, mpArea, mpSettings.ThresholdPercent),
+                    TargetOcr = CreateAreaPreview(frame, targetOcrArea),
+                    Guard = guardArea.IsEmpty ? null : CreateAreaPreview(frame, guardArea),
                     HpPercent = EstimatePercent(frame, hpSettings),
                     MpPercent = EstimatePercent(frame, mpSettings),
                     HpReadout = CreateReadout(frame, hpSettings),
@@ -808,6 +1027,8 @@ public sealed class ClientViewModel : ObservableObject
 
             HpPreview = ToImageSource(preview.Hp);
             MpPreview = ToImageSource(preview.Mp);
+            TargetOcrPreview = ToImageSource(preview.TargetOcr);
+            GuardPreview = preview.Guard is null ? null : ToImageSource(preview.Guard);
             LastHpPercent = preview.HpPercent;
             LastMpPercent = preview.MpPercent;
             HpReadout = preview.HpReadout;
@@ -817,6 +1038,8 @@ public sealed class ClientViewModel : ObservableObject
         {
             HpPreview = null;
             MpPreview = null;
+            TargetOcrPreview = null;
+            GuardPreview = null;
             HpReadout = "Görüntü okunamadı";
             MpReadout = "Görüntü okunamadı";
         }
@@ -846,6 +1069,26 @@ public sealed class ClientViewModel : ObservableObject
             pixels[offset] = 0;
             pixels[offset + 1] = 230;
             pixels[offset + 2] = 255;
+        }
+
+        return new BarPreview(rect.Width, rect.Height, stride, pixels);
+    }
+
+    private static BarPreview CreateAreaPreview(CapturedFrame frame, ClientRect area)
+    {
+        var rect = area.Clamp(new ClientSize(frame.Width, frame.Height));
+        if (rect.IsEmpty)
+        {
+            return new BarPreview(1, 1, 4, [0, 0, 0, 255]);
+        }
+
+        var stride = rect.Width * 4;
+        var pixels = new byte[stride * rect.Height];
+        for (var y = 0; y < rect.Height; y++)
+        {
+            var sourceOffset = ((rect.Y + y) * frame.Stride) + rect.X * 4;
+            var targetOffset = y * stride;
+            frame.Pixels.Slice(sourceOffset, stride).CopyTo(pixels.AsSpan(targetOffset, stride));
         }
 
         return new BarPreview(rect.Width, rect.Height, stride, pixels);
@@ -910,15 +1153,42 @@ public sealed class ClientViewModel : ObservableObject
 
     private static string FormatColor(RgbColor color) => $"#{color.R:X2}{color.G:X2}{color.B:X2}";
 
+    private static string FormatGuardReadout(string text, string signal)
+    {
+        var compactText = string.Join(" ", (text ?? string.Empty)
+            .Split([' ', '\r', '\n', '\t'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+        if (compactText.Length > 72)
+        {
+            compactText = compactText[..72] + "...";
+        }
+
+        if (string.IsNullOrWhiteSpace(signal))
+        {
+            return string.IsNullOrWhiteSpace(compactText) ? "-" : compactText;
+        }
+
+        return string.IsNullOrWhiteSpace(compactText)
+            ? signal
+            : $"{signal}: {compactText}";
+    }
+
     private void OnTargetChanged()
     {
         OnPropertyChanged(nameof(TargetTitle));
         OnPropertyChanged(nameof(TargetHwnd));
         OnPropertyChanged(nameof(TargetSize));
+        OnPropertyChanged(nameof(TargetSummary));
+        NotifyStateChanged();
         PartyHeal.NotifyTargetChanged();
         PartyBuff.NotifyTargetChanged();
         (StartStopCommand as AsyncRelayCommand)?.RaiseCanExecuteChanged();
         RaiseSelectedAreasCommandStates();
+    }
+
+    private void NotifyStateChanged()
+    {
+        OnPropertyChanged(nameof(StateText));
+        OnPropertyChanged(nameof(GuardStateText));
     }
 
     public void SetPreviewActive(bool isActive)
@@ -942,9 +1212,10 @@ public sealed class ClientViewModel : ObservableObject
     public void RefreshFromProfile()
     {
         OnPropertyChanged(nameof(Name));
+        OnPropertyChanged(nameof(GroupName));
         OnPropertyChanged(nameof(IsEnabled));
         OnPropertyChanged(nameof(PerformanceMode));
-        _previewTimer.Interval = ResolvePreviewInterval(Profile.PerformanceMode);
+        _previewTimer.Interval = ResolvePreviewInterval(Profile.PerformanceMode, _getUiPerformanceMode());
         Hp.OnPropertyChangedFromOwner();
         Mp.OnPropertyChangedFromOwner();
         AutoAttack.RefreshFromModel();
@@ -966,13 +1237,42 @@ public sealed class ClientViewModel : ObservableObject
         }
     }
 
-    private static TimeSpan ResolvePreviewInterval(ClientPerformanceMode mode)
+    public void RefreshUiPerformanceMode()
     {
-        return mode switch
+        _previewTimer.Interval = ResolvePreviewInterval(Profile.PerformanceMode, _getUiPerformanceMode());
+    }
+
+    private static TimeSpan ResolvePreviewInterval(ClientPerformanceMode mode, UiPerformanceMode uiMode)
+    {
+        var baseInterval = mode switch
         {
-            ClientPerformanceMode.HizliTepki => TimeSpan.FromMilliseconds(220),
-            ClientPerformanceMode.DusukYuk => TimeSpan.FromMilliseconds(800),
-            _ => TimeSpan.FromMilliseconds(400)
+            ClientPerformanceMode.HizliTepki => TimeSpan.FromMilliseconds(360),
+            ClientPerformanceMode.DusukYuk => TimeSpan.FromMilliseconds(1200),
+            _ => TimeSpan.FromMilliseconds(650)
+        };
+
+        return uiMode switch
+        {
+            UiPerformanceMode.Akici => TimeSpan.FromMilliseconds(Math.Max(baseInterval.TotalMilliseconds, 1400)),
+            UiPerformanceMode.DetayliIzleme => TimeSpan.FromMilliseconds(Math.Max(220, baseInterval.TotalMilliseconds * 0.72)),
+            _ => baseInterval
+        };
+    }
+
+    private static TimeSpan ResolveStatsUiInterval(ClientPerformanceMode mode, UiPerformanceMode uiMode)
+    {
+        var baseInterval = mode switch
+        {
+            ClientPerformanceMode.HizliTepki => TimeSpan.FromMilliseconds(160),
+            ClientPerformanceMode.DusukYuk => TimeSpan.FromMilliseconds(360),
+            _ => TimeSpan.FromMilliseconds(240)
+        };
+
+        return uiMode switch
+        {
+            UiPerformanceMode.Akici => TimeSpan.FromMilliseconds(Math.Max(baseInterval.TotalMilliseconds, 650)),
+            UiPerformanceMode.DetayliIzleme => TimeSpan.FromMilliseconds(Math.Max(90, baseInterval.TotalMilliseconds * 0.65)),
+            _ => baseInterval
         };
     }
 

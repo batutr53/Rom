@@ -37,6 +37,19 @@ public sealed class EnumDisplayConverter : IValueConverter
             ClientPerformanceMode.DusukYuk => "Dusuk Yuk",
             ClientPerformanceMode.Dengeli => "Dengeli",
             ClientPerformanceMode.HizliTepki => "Hizli Tepki",
+            UiPerformanceMode.Akici => "Akici",
+            UiPerformanceMode.Dengeli => "Dengeli",
+            UiPerformanceMode.DetayliIzleme => "Detayli Izleme",
+            ClientPerformancePreset.CokluClient => "Coklu Client",
+            ClientPerformancePreset.DengeliFarm => "Dengeli Farm",
+            ClientPerformancePreset.HizliTepki => "Hizli Tepki",
+            ClientPerformancePreset.DetayliTest => "Detayli Test",
+            MonitorClientFilter.TumClientlar => "Tum Clientlar",
+            MonitorClientFilter.Calisanlar => "Calisanlar",
+            MonitorClientFilter.Aktifler => "Aktifler",
+            MonitorClientFilter.Hatalilar => "Hatalilar",
+            MonitorClientFilter.Kritikler => "Kritikler",
+            MonitorClientFilter.GuardBekleyenler => "Guard Bekleyenler",
             _ => value?.ToString() ?? string.Empty
         };
     }

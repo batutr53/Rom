@@ -29,13 +29,18 @@ public static partial class CaptchaGuardDetector
             : settings.Area.Clamp(new ClientSize(frame.Width, frame.Height));
 
         var text = await ocr.ReadTextAsync(frame, area, cancellationToken).ConfigureAwait(false);
-        return AnalyzeText(text, settings.Keywords);
+        return AnalyzeText(text, settings.Keywords, settings.MinimumTextLength);
     }
 
-    public static CaptchaGuardDetection AnalyzeText(string text, string keywords)
+    public static CaptchaGuardDetection AnalyzeText(string text, string keywords, int minimumTextLength = 1)
     {
         var normalized = Normalize(text);
         if (normalized.Length == 0)
+        {
+            return CaptchaGuardDetection.NoneWithText(text);
+        }
+
+        if (normalized.Length < Math.Clamp(minimumTextLength, 1, 32))
         {
             return CaptchaGuardDetection.NoneWithText(text);
         }

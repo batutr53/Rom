@@ -12,6 +12,7 @@
         Foreground="{StaticResource TextBrush}"
         Icon="../Assets/babemacro.ico">
     <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
         <Style x:Key="ModuleCardButtonStyle" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
             <Setter Property="Padding" Value="0" />
             <Setter Property="Margin" Value="0" />
@@ -110,6 +111,38 @@
                                    Margin="0,5,0,0"
                                    Foreground="{StaticResource MutedTextBrush}"
                                    TextWrapping="Wrap" />
+                        <UniformGrid Columns="5" Margin="0,10,0,0">
+                            <Border Background="#FF120E1C" BorderBrush="{StaticResource SubtleLineBrush}" BorderThickness="1" Padding="8" Margin="0,0,8,0">
+                                <StackPanel>
+                                    <TextBlock Text="Lisans" Foreground="{StaticResource MutedTextBrush}" />
+                                    <TextBlock x:Name="LicenseTextBlock" Foreground="{StaticResource TextBrush}" TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                            </Border>
+                            <Border Background="#FF120E1C" BorderBrush="{StaticResource SubtleLineBrush}" BorderThickness="1" Padding="8" Margin="0,0,8,0">
+                                <StackPanel>
+                                    <TextBlock Text="Client" Foreground="{StaticResource MutedTextBrush}" />
+                                    <TextBlock x:Name="ClientTextBlock" Foreground="{StaticResource AccentBrush}" TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                            </Border>
+                            <Border Background="#FF120E1C" BorderBrush="{StaticResource SubtleLineBrush}" BorderThickness="1" Padding="8" Margin="0,0,8,0">
+                                <StackPanel>
+                                    <TextBlock Text="Profil" Foreground="{StaticResource MutedTextBrush}" />
+                                    <TextBlock x:Name="ProfileTextBlock" Foreground="{StaticResource TextBrush}" TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                            </Border>
+                            <Border Background="#FF120E1C" BorderBrush="{StaticResource SubtleLineBrush}" BorderThickness="1" Padding="8" Margin="0,0,8,0">
+                                <StackPanel>
+                                    <TextBlock Text="Update" Foreground="{StaticResource MutedTextBrush}" />
+                                    <TextBlock x:Name="UpdateTextBlock" Foreground="{StaticResource CyanAccentBrush}" TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                            </Border>
+                            <Border Background="#FF120E1C" BorderBrush="{StaticResource SubtleLineBrush}" BorderThickness="1" Padding="8">
+                                <StackPanel>
+                                    <TextBlock Text="Hizli Baslat" Foreground="{StaticResource MutedTextBrush}" />
+                                    <TextBlock x:Name="LastModuleTextBlock" Foreground="{StaticResource PurpleAccentBrush}" TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                            </Border>
+                        </UniformGrid>
                     </StackPanel>
                     <Border Grid.Column="1"
                             Background="#FF0F111B"
@@ -162,6 +195,18 @@
                                                        Foreground="{StaticResource AccentBrush}"
                                                        FontWeight="SemiBold" />
                                         </Border>
+                                        <Border HorizontalAlignment="Right"
+                                                VerticalAlignment="Top"
+                                                Margin="10"
+                                                Background="#DD352154"
+                                                BorderBrush="{StaticResource PurpleAccentBrush}"
+                                                BorderThickness="1"
+                                                Padding="8,3"
+                                                Visibility="{Binding IsLastSelected, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                            <TextBlock Text="{Binding RecentText}"
+                                                       Foreground="{StaticResource TextBrush}"
+                                                       FontWeight="SemiBold" />
+                                        </Border>
                                         <TextBlock Text="{Binding ShortName}"
                                                    HorizontalAlignment="Left"
                                                    VerticalAlignment="Bottom"
@@ -183,6 +228,13 @@
                                                    TextWrapping="Wrap"
                                                    Foreground="{StaticResource MutedTextBrush}"
                                                    MinHeight="56" />
+                                        <TextBlock Text="{Binding CoreSummary}"
+                                                   Margin="0,6,0,0"
+                                                   Foreground="{StaticResource CyanAccentBrush}"
+                                                   FontWeight="SemiBold" />
+                                        <TextBlock Text="{Binding ProfileStorageText}"
+                                                   Margin="0,3,0,0"
+                                                   Foreground="{StaticResource PurpleAccentBrush}" />
                                         <TextBlock Text="Ortak cekirdek"
                                                    Margin="0,10,0,4"
                                                    Foreground="{StaticResource TextBrush}"
@@ -203,7 +255,7 @@
                                             BorderThickness="0,1,0,0"
                                             Padding="12,8"
                                             Background="#FF120E1C">
-                                        <TextBlock Text="{Binding ModuleFeatures[0]}"
+                                        <TextBlock Text="{Binding ModuleFeatureText}"
                                                    Foreground="{StaticResource AccentBrush}"
                                                    TextTrimming="CharacterEllipsis" />
                                     </Border>

@@ -5,7 +5,11 @@ var checks = new (string Name, Func<bool> Check)[]
 {
     ("HP esik altinda intent uretir", MacroPolicyChecks.HpIntentIsCreatedBelowThreshold),
     ("MP esik altinda intent uretir", MacroPolicyChecks.MpIntentIsCreatedBelowThreshold),
-    ("Yuksek oncelikli intent kazanir", MacroPolicyChecks.HighestPriorityIntentWins)
+    ("Yuksek oncelikli intent kazanir", MacroPolicyChecks.HighestPriorityIntentWins),
+    ("Modul pack presetleri hazir", QaHarness.ModulePacksHavePresets),
+    ("QA test profilleri saglikli", QaHarness.QaProfilesAreHealthyEnough),
+    ("Profil sablonlari modullerle eslesir", QaHarness.ProfileTemplatesMatchModules),
+    ("Performans advisor coklu client onerir", QaHarness.PerformanceAdvisorRecommendsMultiClientMode)
 };
 
 var failed = checks.Where(check => !check.Check()).Select(check => check.Name).ToList();

@@ -157,7 +157,8 @@ h1 {
 }
 
 .feature-grid,
-.pricing-grid {
+.pricing-grid,
+.game-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 16px;
@@ -165,6 +166,7 @@ h1 {
 
 .feature,
 .price-card,
+.game-grid article,
 .faq-list article {
   border: 1px solid #344150;
   border-radius: 6px;
@@ -202,6 +204,148 @@ h1 {
   background: #10151c;
   border-top: 1px solid #344150;
   border-bottom: 1px solid #344150;
+}
+
+.games {
+  background: #0f121b;
+  border-bottom: 1px solid #344150;
+}
+
+.game-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.game-grid article {
+  min-height: 220px;
+  background:
+    linear-gradient(160deg, rgba(34, 23, 55, 0.96), rgba(16, 21, 28, 0.96)),
+    url("/babemacro-banner.png") center / cover no-repeat;
+}
+
+.game-grid span {
+  display: inline-flex;
+  min-height: 26px;
+  align-items: center;
+  border: 1px solid rgba(226, 184, 95, 0.55);
+  border-radius: 999px;
+  padding: 0 10px;
+  color: #e2b85f;
+  background: rgba(13, 17, 24, 0.78);
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.game-grid h3 {
+  margin: 54px 0 10px;
+  font-size: 26px;
+}
+
+.game-grid p {
+  margin: 0;
+  color: #dce4ed;
+  line-height: 1.6;
+}
+
+.game-grid a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
+  margin-top: 16px;
+  border: 1px solid rgba(80, 227, 194, 0.45);
+  border-radius: 4px;
+  padding: 0 12px;
+  color: #50e3c2;
+  background: rgba(13, 17, 24, 0.72);
+  font-weight: 700;
+}
+
+.seo-link-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.seo-link-grid a {
+  display: flex;
+  align-items: center;
+  min-height: 46px;
+  border: 1px solid rgba(80, 227, 194, 0.32);
+  border-radius: 6px;
+  padding: 0 16px;
+  color: #dce4ed;
+  background: #18202b;
+  font-weight: 700;
+}
+
+.sub-hero {
+  position: relative;
+  min-height: 82vh;
+  display: grid;
+  align-content: center;
+  padding: 28px clamp(20px, 5vw, 80px) 86px;
+  border-bottom: 1px solid #344150;
+}
+
+.sub-hero.rise {
+  background:
+    linear-gradient(90deg, rgba(13, 17, 24, 0.96) 0%, rgba(13, 17, 24, 0.78) 46%, rgba(13, 17, 24, 0.32) 100%),
+    url("/babemacro-hero.png") center right / cover no-repeat;
+}
+
+.sub-hero.knight {
+  background:
+    linear-gradient(90deg, rgba(13, 17, 24, 0.96) 0%, rgba(24, 18, 36, 0.82) 48%, rgba(13, 17, 24, 0.30) 100%),
+    url("/babemacro-banner.png") center right / cover no-repeat;
+}
+
+.module-detail {
+  background: #10151c;
+  border-bottom: 1px solid #344150;
+}
+
+.module-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.module-grid article {
+  min-height: 118px;
+  border: 1px solid rgba(80, 227, 194, 0.32);
+  border-radius: 6px;
+  background: #18202b;
+  padding: 18px;
+}
+
+.module-grid svg {
+  color: #50e3c2;
+  margin-bottom: 12px;
+}
+
+.module-grid span {
+  display: block;
+  color: #dce4ed;
+  line-height: 1.5;
+}
+
+.inline-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 34px;
+  margin-top: 14px;
+  border: 1px solid rgba(80, 227, 194, 0.42);
+  border-radius: 4px;
+  padding: 0 12px;
+  color: #50e3c2;
+  background: #10151c;
+  font-weight: 700;
+}
+
+.module-icons {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
 .client-rules {
@@ -289,10 +433,81 @@ h1 {
   width: 100%;
 }
 
+.purchase-cta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  background:
+    linear-gradient(90deg, rgba(24, 32, 43, 0.98), rgba(25, 18, 37, 0.96)),
+    url("/babemacro-banner.png") center / cover no-repeat;
+  border-top: 1px solid #344150;
+}
+
+.purchase-cta h2 {
+  max-width: 760px;
+  margin: 0;
+  font-size: clamp(30px, 4vw, 48px);
+  line-height: 1.1;
+}
+
+.purchase-cta p:last-child {
+  max-width: 720px;
+  color: #dce4ed;
+  line-height: 1.6;
+}
+
+.purchase-cta .primary {
+  flex: 0 0 auto;
+  gap: 8px;
+}
+
 .faq-list {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
+}
+
+.comparison-section {
+  background: #10151c;
+  border-top: 1px solid #344150;
+}
+
+.comparison-table {
+  overflow: auto;
+  border: 1px solid #344150;
+  border-radius: 6px;
+  background: #18202b;
+}
+
+.comparison-table table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.comparison-table th,
+.comparison-table td {
+  border-bottom: 1px solid #344150;
+  padding: 14px 16px;
+  text-align: center;
+}
+
+.comparison-table th:first-child,
+.comparison-table td:first-child {
+  text-align: left;
+}
+
+.comparison-table th {
+  color: #50e3c2;
+  background: #10151c;
+}
+
+.comparison-table svg.yes {
+  color: #50e3c2;
+}
+
+.comparison-table svg.no {
+  color: #ff8f8f;
 }
 
 @media (max-width: 980px) {
@@ -305,9 +520,18 @@ h1 {
 
   .feature-grid,
   .pricing-grid,
+  .game-grid,
+  .module-grid,
+  .module-icons,
   .rule-grid,
+  .seo-link-grid,
   .faq-list {
     grid-template-columns: 1fr;
+  }
+
+  .purchase-cta {
+    align-items: stretch;
+    flex-direction: column;
   }
 
   .nav {

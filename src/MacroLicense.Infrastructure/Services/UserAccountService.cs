@@ -74,7 +74,8 @@ public sealed class UserAccountService : IUserAccountService
 
     public async Task<Result<AuthResponse>> LoginAsync(LoginRequest request, RequestContext context, CancellationToken cancellationToken)
     {
-        var user = await _users.FindByEmailAsync(request.Email).ConfigureAwait(false);
+        var login = NormalizeLoginIdentifier(request.Email);
+        var user = await _users.FindByEmailAsync(login).ConfigureAwait(false);
         if (user is null || user.IsBlocked || !await _users.CheckPasswordAsync(user, request.Password).ConfigureAwait(false))
         {
             return Result<AuthResponse>.Failure("InvalidCredentials", "Email or password is invalid.");
@@ -83,6 +84,14 @@ public sealed class UserAccountService : IUserAccountService
         user.LastLoginAtUtc = _clock.UtcNow;
         await _users.UpdateAsync(user).ConfigureAwait(false);
         return Result<AuthResponse>.Success(await CreateAuthResponseAsync(user).ConfigureAwait(false));
+    }
+
+    private static string NormalizeLoginIdentifier(string value)
+    {
+        var login = value.Trim();
+        return login.Contains('@', StringComparison.Ordinal)
+            ? login
+            : $"{login}@babemacro.local";
     }
 
     public async Task<Result<AuthResponse>> RefreshAsync(RefreshTokenRequest request, CancellationToken cancellationToken)

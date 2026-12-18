@@ -5,7 +5,17 @@ public sealed class AppProfile
     public string Name { get; set; } = "Default";
     public string GameModuleId { get; set; } = "rise-online-mobile";
     public string GameModuleName { get; set; } = "Rise Online Mobile";
+    public GameModuleProfileSettings GameModule { get; set; } = new();
+    public UiPerformanceMode UiPerformanceMode { get; set; } = UiPerformanceMode.Dengeli;
+    public bool SmartPerformanceEnabled { get; set; } = true;
     public bool DebugEnabled { get; set; }
+    public ClientProfile? ClientTemplate { get; set; }
+    public List<ClientGroupSettings> ClientGroups { get; set; } =
+    [
+        new() { Name = "Farm", Notes = "Farm clientlari" },
+        new() { Name = "Support", Notes = "Heal/buff clientlari" },
+        new() { Name = "Test", Notes = "Deneme ve kalibrasyon" }
+    ];
     public List<ClientProfile> Clients { get; set; } = Enumerable.Range(1, 3)
         .Select(ClientProfile.CreateDefault)
         .ToList();
@@ -15,10 +25,28 @@ public sealed class AppProfile
     public PartyBuffSettings PartyBuff { get; set; } = new();
 }
 
+public sealed class ClientGroupSettings
+{
+    public string Name { get; set; } = "Farm";
+    public string Notes { get; set; } = string.Empty;
+}
+
+public sealed class GameModuleProfileSettings
+{
+    public int DefaultsVersion { get; set; }
+    public string ModuleKind { get; set; } = "RiseOnlineMobile";
+    public string RecommendedInputMode { get; set; } = InputDispatchMode.PostMessage.ToString();
+    public List<string> WindowTitleKeywords { get; set; } = [];
+    public List<string> ProcessKeywords { get; set; } = [];
+    public AutoAttackPreset DefaultPreset { get; set; } = AutoAttackPreset.LowCpuFarm;
+    public string Notes { get; set; } = string.Empty;
+}
+
 public sealed class ClientProfile
 {
     public int Index { get; set; }
     public string Name { get; set; } = string.Empty;
+    public string GroupName { get; set; } = "Farm";
     public bool IsEnabled { get; set; }
     public ClientPerformanceMode PerformanceMode { get; set; } = ClientPerformanceMode.Dengeli;
     public WindowTargetSnapshot Target { get; set; } = new();
@@ -40,6 +68,7 @@ public sealed class ClientProfile
         {
             Index = index,
             Name = $"Client {index}",
+            GroupName = index == 1 ? "Farm" : index == 2 ? "Support" : "Test",
             Target = target,
             MacroSlots = Enumerable.Range(1, 8).Select(MacroSlotSettings.CreateDefault).ToList(),
             AutoAttack = CreateDefaultAutoAttack(),
@@ -76,6 +105,8 @@ public sealed class CaptchaGuardSettings
     public bool IsEnabled { get; set; }
     public ClientRect Area { get; set; } = ClientRect.Empty;
     public int ScanIntervalMs { get; set; } = 1500;
+    public int MinimumTextLength { get; set; } = 3;
+    public bool BringTargetToFront { get; set; } = true;
     public string Keywords { get; set; } = "uyari;mekanik;gorev;islem;sonuc;cevap;kod;code;input;confirm";
 
     public static CaptchaGuardSettings CreateDefault() => new();
@@ -188,6 +219,11 @@ public sealed class ClientRuntimeStats
     public bool CaptchaDetected { get; set; }
     public string LastCaptchaText { get; set; } = string.Empty;
     public DateTimeOffset? CaptchaDetectedAt { get; set; }
+    public int LastCaptureMs { get; set; }
+    public int LastOcrMs { get; set; }
+    public int LastInputQueueMs { get; set; }
+    public int TotalInputsSent { get; set; }
+    public DateTimeOffset LastTargetSeenAt { get; set; }
 }
 
 public enum BarTriggerMode
@@ -208,4 +244,29 @@ public enum ClientPerformanceMode
     DusukYuk,
     Dengeli,
     HizliTepki
+}
+
+public enum UiPerformanceMode
+{
+    Akici,
+    Dengeli,
+    DetayliIzleme
+}
+
+public enum ClientPerformancePreset
+{
+    CokluClient,
+    DengeliFarm,
+    HizliTepki,
+    DetayliTest
+}
+
+public enum MonitorClientFilter
+{
+    TumClientlar,
+    Calisanlar,
+    Aktifler,
+    Hatalilar,
+    Kritikler,
+    GuardBekleyenler
 }

@@ -65,6 +65,18 @@ public sealed record AdminUserListItem(
     int ActiveLicenseCount,
     DateTimeOffset? LatestLicenseExpiresAtUtc);
 
+public sealed record CreateAdminUserRequest(
+    string Email,
+    string Password,
+    string? Role);
+
+public sealed record UpdateAdminUserPasswordRequest(
+    string Password);
+
+public sealed record SetAdminUserBlockRequest(
+    bool IsBlocked,
+    string? Reason);
+
 public sealed record AdminDeviceListItem(
     Guid Id,
     string DeviceName,
@@ -81,3 +93,89 @@ public sealed record AdminUserDetailResponse(
     IReadOnlyList<AdminLicenseListItem> Licenses,
     IReadOnlyList<AdminDeviceListItem> Devices,
     IReadOnlyList<AuditLogListItem> AuditLogs);
+
+public sealed record AdminSalesRecordListItem(
+    Guid Id,
+    DateTimeOffset CreatedAtUtc,
+    string CustomerEmail,
+    string Plan,
+    decimal Amount,
+    string Currency,
+    string Channel,
+    string Status,
+    string? LicenseKeyId,
+    Guid? LicenseId,
+    string PaymentReference,
+    string DeliveryStatus,
+    DateTimeOffset? DeliveredAtUtc,
+    string Notes);
+
+public sealed record CreateAdminSalesRecordRequest(
+    string CustomerEmail,
+    string Plan,
+    decimal Amount,
+    string Currency,
+    string Channel,
+    string Status,
+    string? LicenseKeyId,
+    Guid? LicenseId,
+    string? PaymentReference,
+    string? DeliveryStatus,
+    string? Notes);
+
+public sealed record UpdateAdminSalesRecordRequest(
+    string? Status,
+    string? PaymentReference,
+    string? DeliveryStatus,
+    string? Notes);
+
+public sealed record AdminSupportCaseListItem(
+    Guid Id,
+    DateTimeOffset CreatedAtUtc,
+    string CustomerEmail,
+    string Subject,
+    string Status,
+    string Priority,
+    string? DiagnosticsFileName,
+    Guid? UserId,
+    Guid? LicenseId,
+    string Notes);
+
+public sealed record CreateAdminSupportCaseRequest(
+    string CustomerEmail,
+    string Subject,
+    string Status,
+    string Priority,
+    string? DiagnosticsFileName,
+    Guid? UserId,
+    Guid? LicenseId,
+    string? Notes);
+
+public sealed record UpdateAdminSupportCaseRequest(
+    string? Status,
+    string? Priority,
+    string? DiagnosticsFileName,
+    string? Notes);
+
+public sealed record AdminDiagnosticsSummaryResponse(
+    string FileName,
+    string AppVersion,
+    string Os,
+    string MachineName,
+    string ProfileName,
+    string GameModule,
+    int ClientCount,
+    int EnabledClientCount,
+    int TargetBoundClientCount,
+    int RecentErrorCount,
+    int HealthScore,
+    int QaScore,
+    IReadOnlyList<string> QaWarnings,
+    IReadOnlyList<string> PerformanceRecommendations,
+    IReadOnlyList<string> RecentErrors,
+    IReadOnlyList<string> Issues,
+    IReadOnlyList<string> Recommendations,
+    string PrimaryCategory,
+    string Severity,
+    string SuggestedAction,
+    string CustomerReply);

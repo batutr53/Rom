@@ -82,7 +82,7 @@ public sealed partial class TesseractOcrService : ITextOcrService, IDisposable
             try
             {
                 _engine = new TesseractEngine(_dataPath, "eng", EngineMode.LstmOnly);
-                _engine.SetVariable("tessedit_char_whitelist", "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 -_[]().'");
+                _engine.SetVariable("tessedit_char_whitelist", "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 -_[]().'+*/=?:,!");
                 _engine.SetVariable("classify_bln_numeric_mode", "0");
                 _engine.SetVariable("preserve_interword_spaces", "1");
                 engine = _engine;
@@ -155,6 +155,8 @@ public sealed partial class TesseractOcrService : ITextOcrService, IDisposable
         yield return new OcrCandidate(EncodeAreaAsPng(frame, area, scale: 5, OcrImageMode.TextColorMaskDilated), PageSegMode.SingleLine, 1.20);
         yield return new OcrCandidate(EncodeAreaAsPng(frame, area, scale: 4, OcrImageMode.BrightTextOnWhite), PageSegMode.SingleLine, 1.05);
         yield return new OcrCandidate(EncodeAreaAsPng(frame, area, scale: 4, OcrImageMode.BrightTextOnWhite), PageSegMode.SingleWord, 0.95);
+        yield return new OcrCandidate(EncodeAreaAsPng(frame, area, scale: 4, OcrImageMode.TextColorMaskDilated), PageSegMode.SingleBlock, 0.92);
+        yield return new OcrCandidate(EncodeAreaAsPng(frame, area, scale: 3, OcrImageMode.BrightTextOnWhite), PageSegMode.SparseText, 0.88);
         yield return new OcrCandidate(EncodeAreaAsPng(frame, area, scale: 3, OcrImageMode.Grayscale), PageSegMode.SingleLine, 0.75);
         yield return new OcrCandidate(EncodeAreaAsPng(frame, area, scale: 2, OcrImageMode.Color), PageSegMode.SingleLine, 0.60);
     }
@@ -345,7 +347,8 @@ public sealed partial class TesseractOcrService : ITextOcrService, IDisposable
         var letters = text.Count(char.IsLetter);
         var digits = text.Count(char.IsDigit);
         var useful = letters + digits;
-        if (letters < 2 || useful < 2)
+        var mathLike = digits >= 2 && text.Any(ch => ch is '+' or '*' or '/' or '=' or '?');
+        if ((!mathLike && letters < 2) || useful < 2)
         {
             return 0;
         }
@@ -354,14 +357,14 @@ public sealed partial class TesseractOcrService : ITextOcrService, IDisposable
         confidenceScore = Math.Clamp(confidenceScore, 0, 1);
         var usefulRatio = useful / (double)Math.Max(1, text.Length);
         var lengthScore = Math.Clamp(useful / 8.0, 0.35, 1.0);
-        var noisePenalty = text.Count(ch => !char.IsLetterOrDigit(ch) && ch != ' ' && ch != '-' && ch != '_') * 0.12;
+        var noisePenalty = text.Count(ch => !char.IsLetterOrDigit(ch) && ch is not (' ' or '-' or '_' or '+' or '*' or '/' or '=' or '?' or ':' or ',' or '!')) * 0.12;
         return Math.Max(0, ((confidenceScore * 0.62) + (usefulRatio * 0.25) + (lengthScore * 0.13) - noisePenalty) * candidateWeight);
     }
 
     [GeneratedRegex(@"\s+")]
     private static partial Regex WhitespaceRegex();
 
-    [GeneratedRegex(@"[^A-Za-z0-9 \-_\[\]\(\)'.]")]
+    [GeneratedRegex(@"[^A-Za-z0-9 \-_\[\]\(\)'.\+\*/=\?:,!]")]
     private static partial Regex UnsupportedCharactersRegex();
 
     [GeneratedRegex(@"^\s*[\[\(]?\s*(?:lv|lvl|level|lev|l)\s*[\.\-:]?\s*\d{1,3}\s*[\]\)]?\s*", RegexOptions.IgnoreCase)]

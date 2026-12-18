@@ -4,6 +4,7 @@ using System.Threading.RateLimiting;
 using FluentValidation;
 using MacroLicense.Api.Filters;
 using MacroLicense.Api.Middleware;
+using MacroLicense.Api.Services;
 using MacroLicense.Application.Security;
 using MacroLicense.Application.Validators;
 using MacroLicense.Infrastructure;
@@ -15,6 +16,7 @@ using Microsoft.IdentityModel.Tokens;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddMacroLicenseInfrastructure(builder.Configuration);
+builder.Services.AddSingleton<AdminOperationsStore>();
 builder.Services.AddValidatorsFromAssemblyContaining<RegisterRequestValidator>();
 builder.Services.AddControllers(options => options.Filters.Add<ValidationFilter>())
     .AddJsonOptions(options =>

@@ -7,8 +7,8 @@ $root = Split-Path -Parent $PSScriptRoot
 
 $env:MACRO_LICENSE_PEPPER = if ($env:MACRO_LICENSE_PEPPER) { $env:MACRO_LICENSE_PEPPER } else { "babemacro-local-pepper-2026-06-07-change-before-production" }
 $env:MACRO_LICENSE_JWT_SIGNING_KEY = if ($env:MACRO_LICENSE_JWT_SIGNING_KEY) { $env:MACRO_LICENSE_JWT_SIGNING_KEY } else { "babemacro-local-jwt-signing-key-2026-06-07-minimum-sixty-four-characters" }
-$env:MACRO_LICENSE_BOOTSTRAP_ADMIN_EMAIL = if ($env:MACRO_LICENSE_BOOTSTRAP_ADMIN_EMAIL) { $env:MACRO_LICENSE_BOOTSTRAP_ADMIN_EMAIL } else { "admin@babemacro.local" }
-$env:MACRO_LICENSE_BOOTSTRAP_ADMIN_PASSWORD = if ($env:MACRO_LICENSE_BOOTSTRAP_ADMIN_PASSWORD) { $env:MACRO_LICENSE_BOOTSTRAP_ADMIN_PASSWORD } else { "Admin123456!" }
+$env:MACRO_LICENSE_BOOTSTRAP_ADMIN_EMAIL = if ($env:MACRO_LICENSE_BOOTSTRAP_ADMIN_EMAIL) { $env:MACRO_LICENSE_BOOTSTRAP_ADMIN_EMAIL } else { "prest121@babemacro.local" }
+$env:MACRO_LICENSE_BOOTSTRAP_ADMIN_PASSWORD = if ($env:MACRO_LICENSE_BOOTSTRAP_ADMIN_PASSWORD) { $env:MACRO_LICENSE_BOOTSTRAP_ADMIN_PASSWORD } else { "12131213" }
 $env:MACRO_LICENSE_BOOTSTRAP_ADMIN_RESET_PASSWORD = if ($env:MACRO_LICENSE_BOOTSTRAP_ADMIN_RESET_PASSWORD) { $env:MACRO_LICENSE_BOOTSTRAP_ADMIN_RESET_PASSWORD } else { "true" }
 $env:BABEMACRO_LICENSE_API_URL = "http://localhost:5276"
 
@@ -28,6 +28,7 @@ Stop-BabeMacroProcess "*$root\src\MacroLicense.Api*"
 Stop-BabeMacroProcess "*$root\web\admin*"
 Stop-BabeMacroProcess "*$root\web\site*"
 Stop-BabeMacroProcess "*$root\src\UI\bin\Debug\net8.0-windows\BabeMacro.UI.exe*"
+Stop-BabeMacroProcess "*$root\dist\BabeMacro.exe*"
 Start-Sleep -Seconds 2
 
 Start-Process -FilePath "dotnet" `
@@ -53,7 +54,7 @@ Start-Process -FilePath "npm.cmd" `
 
 if (-not $SkipDesktop) {
     Start-Sleep -Seconds 5
-    Start-Process -FilePath "$root\src\UI\bin\Debug\net8.0-windows\BabeMacro.UI.exe" `
+    Start-Process -FilePath "$root\dist\BabeMacro.exe" `
         -WorkingDirectory $root `
         -RedirectStandardOutput "$root\babemacro-run.out.log" `
         -RedirectStandardError "$root\babemacro-run.err.log"
@@ -61,10 +62,11 @@ if (-not $SkipDesktop) {
 
 Start-Sleep -Seconds 2
 Get-CimInstance Win32_Process | Where-Object {
-    ($_.Name -in @("dotnet.exe", "MacroLicense.Api.exe", "node.exe", "BabeMacro.UI.exe")) -and (
+    ($_.Name -in @("dotnet.exe", "MacroLicense.Api.exe", "node.exe", "BabeMacro.UI.exe", "BabeMacro.exe")) -and (
         $_.CommandLine -like "*$root\src\MacroLicense.Api*" -or
         $_.CommandLine -like "*$root\web\admin*" -or
         $_.CommandLine -like "*$root\web\site*" -or
-        $_.Name -eq "BabeMacro.UI.exe"
+        $_.Name -eq "BabeMacro.UI.exe" -or
+        $_.Name -eq "BabeMacro.exe"
     )
 } | Select-Object ProcessId, Name, CommandLine

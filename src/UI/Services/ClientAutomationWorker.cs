@@ -117,6 +117,7 @@ public sealed class ClientAutomationWorker
                 }
 
                 stats.ConsecutiveTargetMisses = 0;
+                stats.LastTargetSeenAt = DateTimeOffset.UtcNow;
                 var now = DateTimeOffset.UtcNow;
                 if (await RunCaptchaGuardAsync(profile, target, stats, captchaScheduler, now, cancellationToken).ConfigureAwait(false))
                 {
@@ -201,8 +202,12 @@ public sealed class ClientAutomationWorker
         }
 
         scheduler.ScheduleNext("CAPTCHA_GUARD", now, TimeSpan.FromMilliseconds(Math.Clamp(settings.ScanIntervalMs, 500, 10000)));
+        var captureStarted = Stopwatch.GetTimestamp();
         using var frame = _capture.Capture(target);
+        stats.LastCaptureMs = (int)Stopwatch.GetElapsedTime(captureStarted).TotalMilliseconds;
+        var ocrStarted = Stopwatch.GetTimestamp();
         var detection = await CaptchaGuardDetector.DetectAsync(_ocr, frame, settings, cancellationToken).ConfigureAwait(false);
+        stats.LastOcrMs = (int)Stopwatch.GetElapsedTime(ocrStarted).TotalMilliseconds;
         if (detection.IsOcrUnavailable)
         {
             stats.LastMessage = "Mekanik Guard: OCR hazir degil";
@@ -216,12 +221,15 @@ public sealed class ClientAutomationWorker
 
         stats.CaptchaDetected = true;
         stats.CaptchaDetectedAt = DateTimeOffset.UtcNow;
-        stats.LastCaptchaText = detection.IsMathLike
+        stats.LastCaptchaText = ShortenOcrText(detection.Text, detection.IsMathLike
             ? "Matematikli mekanik sinyali"
-            : "Mekanik sinyali";
+            : "Mekanik sinyali");
         stats.LastMessage = "Mekanik algilandi. Makro durdu; manuel cozum gerekiyor.";
-        _log.Warn(profile.Name, stats.LastMessage);
-        BringTargetToFront(target);
+        _log.Warn(profile.Name, $"{stats.LastMessage} Okunan: {stats.LastCaptchaText}");
+        if (settings.BringTargetToFront)
+        {
+            BringTargetToFront(target);
+        }
         return true;
     }
 
@@ -238,7 +246,9 @@ public sealed class ClientAutomationWorker
             return false;
         }
 
+        var captureStarted = Stopwatch.GetTimestamp();
         using var frame = _capture.Capture(target);
+        stats.LastCaptureMs = (int)Stopwatch.GetElapsedTime(captureStarted).TotalMilliseconds;
         var hpAction = await EvaluateBarAsync(target, profile.Hp, selfSustain, frame, now, percent => stats.LastHpPercent = percent, stats, cancellationToken)
             .ConfigureAwait(false);
         var mpAction = await EvaluateBarAsync(target, profile.Mp, selfSustain, frame, now, percent => stats.LastMpPercent = percent, stats, cancellationToken)
@@ -271,7 +281,10 @@ public sealed class ClientAutomationWorker
         if (intent.Type != ActionIntentType.None)
         {
             await EnsureLicensedAsync("AutoHpMp", forceServerAwareCheck: false, cancellationToken).ConfigureAwait(false);
+            var inputStarted = Stopwatch.GetTimestamp();
             await _input.SendKeyAsync(target, intent.Key, InputActionPriority.High, cancellationToken).ConfigureAwait(false);
+            stats.LastInputQueueMs = (int)Stopwatch.GetElapsedTime(inputStarted).TotalMilliseconds;
+            stats.TotalInputsSent++;
             selfSustain.MarkExecuted(intent, now);
             _intentResolver.MarkExecuted(intent, now);
             stats.LastInputAt = now;
@@ -315,15 +328,17 @@ public sealed class ClientAutomationWorker
         if (settings.IsTargetAcquireEnabled && targetAcquireScheduler.IsDue("AUTO_TARGET", now))
         {
             await EnsureLicensedAsync("AutoAttack", forceServerAwareCheck: false, cancellationToken).ConfigureAwait(false);
-            await SendKeyBurstAsync(
+            var sent = await SendKeyBurstAsync(
                 target,
                 settings.TargetAcquireKey,
                 InputActionPriority.Normal,
                 settings.TargetAcquireBurstCount,
                 settings.TargetAcquireBurstDelayMs,
+                stats,
                 cancellationToken).ConfigureAwait(false);
             targetAcquireScheduler.ScheduleNext("AUTO_TARGET", now, TimeSpan.FromMilliseconds(Math.Max(100, settings.TargetRefreshIntervalMs)));
             stats.LastInputAt = now;
+            stats.TotalInputsSent += sent;
             stats.LastMessage = FormatBurstMessage("Hedef sec", settings.TargetAcquireKey, settings.TargetAcquireBurstCount);
             stats.LastInputText = stats.LastMessage;
         }
@@ -344,7 +359,10 @@ public sealed class ClientAutomationWorker
             foreach (var skill in selectedSkills)
             {
                 await EnsureLicensedAsync("AutoAttack", forceServerAwareCheck: false, cancellationToken).ConfigureAwait(false);
+                var inputStarted = Stopwatch.GetTimestamp();
                 await _input.SendKeyAsync(target, skill.Key, InputActionPriority.Low, cancellationToken).ConfigureAwait(false);
+                stats.LastInputQueueMs = (int)Stopwatch.GetElapsedTime(inputStarted).TotalMilliseconds;
+                stats.TotalInputsSent++;
                 skill.LastExecutedAt = DateTimeOffset.UtcNow;
                 skill.NextDueAt = attackScheduler.ScheduleNext(GetSkillScheduleId(skill), now, ResolveAttackInterval(skill.CooldownMs, skill.RandomJitterMs));
                 stats.LastInputAt = DateTimeOffset.UtcNow;
@@ -358,13 +376,15 @@ public sealed class ClientAutomationWorker
 
                 if (settings.SendBasicAttackAfterSkill && !string.IsNullOrWhiteSpace(settings.BasicAttackKey))
                 {
-                    await SendKeyBurstAsync(
+                    var sent = await SendKeyBurstAsync(
                         target,
                         settings.BasicAttackKey,
                         InputActionPriority.Low,
                         settings.BasicAttackBurstCount,
                         settings.BasicAttackBurstDelayMs,
+                        stats,
                         cancellationToken).ConfigureAwait(false);
+                    stats.TotalInputsSent += sent;
                     stats.LastInputAt = DateTimeOffset.UtcNow;
                     stats.LastMessage = $"{skill.Name} + {FormatBurstMessage("R", settings.BasicAttackKey, settings.BasicAttackBurstCount)}";
                     stats.LastInputText = stats.LastMessage;
@@ -387,44 +407,53 @@ public sealed class ClientAutomationWorker
         if (!string.IsNullOrWhiteSpace(settings.BasicAttackKey) && attackScheduler.IsDue("AUTO_BASIC_ATTACK", now))
         {
             await EnsureLicensedAsync("AutoAttack", forceServerAwareCheck: false, cancellationToken).ConfigureAwait(false);
-            await SendKeyBurstAsync(
+            var sent = await SendKeyBurstAsync(
                 target,
                 settings.BasicAttackKey,
                 InputActionPriority.Low,
                 settings.BasicAttackBurstCount,
                 settings.BasicAttackBurstDelayMs,
+                stats,
                 cancellationToken).ConfigureAwait(false);
             settings.BasicAttackNextDueAt = attackScheduler.ScheduleNext("AUTO_BASIC_ATTACK", now, ResolveAttackInterval(settings.AttackTickMs, settings.BasicAttackRandomJitterMs));
             stats.LastInputAt = DateTimeOffset.UtcNow;
+            stats.TotalInputsSent += sent;
             stats.LastMessage = FormatBurstMessage("Temel atak", settings.BasicAttackKey, settings.BasicAttackBurstCount);
             stats.LastInputText = stats.LastMessage;
             return;
         }
     }
 
-    private async Task SendKeyBurstAsync(
+    private async Task<int> SendKeyBurstAsync(
         WindowTarget target,
         string key,
         InputActionPriority priority,
         int count,
         int delayMs,
+        ClientRuntimeStats stats,
         CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(key))
         {
-            return;
+            return 0;
         }
 
         var safeCount = Math.Clamp(count <= 0 ? 1 : count, 1, 8);
         var safeDelay = Math.Clamp(delayMs <= 0 ? 35 : delayMs, 20, 500);
+        var sent = 0;
         for (var index = 0; index < safeCount; index++)
         {
+            var inputStarted = Stopwatch.GetTimestamp();
             await _input.SendKeyAsync(target, key, priority, cancellationToken).ConfigureAwait(false);
+            stats.LastInputQueueMs = (int)Stopwatch.GetElapsedTime(inputStarted).TotalMilliseconds;
+            sent++;
             if (index < safeCount - 1)
             {
                 await Task.Delay(safeDelay, cancellationToken).ConfigureAwait(false);
             }
         }
+
+        return sent;
     }
 
     private static string FormatBurstMessage(string action, string key, int count)
@@ -433,6 +462,18 @@ public sealed class ClientAutomationWorker
         return safeCount == 1
             ? $"{action} -> {key}"
             : $"{action} -> {key} x{safeCount}";
+    }
+
+    private static string ShortenOcrText(string text, string fallback)
+    {
+        var normalized = string.Join(" ", (text ?? string.Empty)
+            .Split([' ', '\r', '\n', '\t'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+        if (string.IsNullOrWhiteSpace(normalized))
+        {
+            return fallback;
+        }
+
+        return normalized.Length <= 90 ? normalized : normalized[..90] + "...";
     }
 
     private static string GetSkillScheduleId(AttackSkillSettings skill)
@@ -479,8 +520,12 @@ public sealed class ClientAutomationWorker
 
         if (scheduler.IsDue("TARGET_OCR", now))
         {
+            var captureStarted = Stopwatch.GetTimestamp();
             using var frame = _capture.Capture(target);
+            stats.LastCaptureMs = (int)Stopwatch.GetElapsedTime(captureStarted).TotalMilliseconds;
+            var ocrStarted = Stopwatch.GetTimestamp();
             stats.LastTargetName = await _ocr.ReadTextAsync(frame, settings.TargetNameArea, cancellationToken).ConfigureAwait(false);
+            stats.LastOcrMs = (int)Stopwatch.GetElapsedTime(ocrStarted).TotalMilliseconds;
             scheduler.ScheduleNext("TARGET_OCR", now, TimeSpan.FromMilliseconds(Math.Max(100, settings.OcrIntervalMs)));
         }
 
@@ -612,7 +657,10 @@ public sealed class ClientAutomationWorker
             }
 
             await EnsureLicensedAsync("Macro.Start", forceServerAwareCheck: false, cancellationToken).ConfigureAwait(false);
+            var inputStarted = Stopwatch.GetTimestamp();
             await _input.SendKeyAsync(target, slot.Key, InputActionPriority.Normal, cancellationToken).ConfigureAwait(false);
+            stats.LastInputQueueMs = (int)Stopwatch.GetElapsedTime(inputStarted).TotalMilliseconds;
+            stats.TotalInputsSent++;
             scheduler.ScheduleNext(slotId, now, TimeSpan.FromMilliseconds(Math.Max(50, slot.IntervalSeconds * 1000)));
             stats.LastInputAt = DateTimeOffset.UtcNow;
             stats.LastInputText = $"Makro {slot.Order} -> {slot.Key}";
@@ -637,7 +685,10 @@ public sealed class ClientAutomationWorker
             }
 
             await EnsureLicensedAsync("Macro.Start", forceServerAwareCheck: false, cancellationToken).ConfigureAwait(false);
+            var inputStarted = Stopwatch.GetTimestamp();
             await _input.ClickAsync(target, slot.Point, InputActionPriority.Normal, cancellationToken).ConfigureAwait(false);
+            stats.LastInputQueueMs = (int)Stopwatch.GetElapsedTime(inputStarted).TotalMilliseconds;
+            stats.TotalInputsSent++;
             scheduler.ScheduleNext(slotId, now, TimeSpan.FromMilliseconds(Math.Max(50, slot.PeriodMs)));
             stats.LastInputAt = DateTimeOffset.UtcNow;
             stats.LastInputText = $"Click {slot.Name} -> {slot.Point.X},{slot.Point.Y}";

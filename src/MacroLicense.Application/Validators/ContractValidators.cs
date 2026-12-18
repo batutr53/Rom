@@ -24,10 +24,22 @@ public sealed class LoginRequestValidator : AbstractValidator<LoginRequest>
 {
     public LoginRequestValidator()
     {
-        RuleFor(x => x.Email).NotEmpty().EmailAddress();
+        RuleFor(x => x.Email).NotEmpty().Must(BeLoginIdentifier).WithMessage("Email or admin username is invalid.");
         RuleFor(x => x.Password).NotEmpty();
         RuleFor(x => x.DeviceFingerprintHash).Must(ValidationPatterns.IsSha256Like);
         RuleFor(x => x.DevicePublicKeyPem).Must(ValidationPatterns.IsPublicKeyPem);
+    }
+
+    private static bool BeLoginIdentifier(string value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return false;
+        }
+
+        return value.Contains('@', StringComparison.Ordinal)
+            ? Regex.IsMatch(value, "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")
+            : Regex.IsMatch(value, "^[a-zA-Z0-9._-]{3,64}$");
     }
 }
 

@@ -37,11 +37,27 @@ public sealed class JsonProfileStore : IProfileStore
             return profile;
         }
 
-        await using var stream = File.OpenRead(path);
-        var loaded = await JsonSerializer.DeserializeAsync<AppProfile>(stream, SerializerOptions, cancellationToken)
-            .ConfigureAwait(false);
+        AppProfile result;
+        try
+        {
+            result = await LoadFromPathAsync(path, profileName, cancellationToken).ConfigureAwait(false);
+        }
+        catch (JsonException)
+        {
+            var backupPath = $"{path}.bak";
+            if (File.Exists(backupPath))
+            {
+                BackupCorruptProfile(path);
+                result = await LoadFromPathAsync(backupPath, profileName, cancellationToken).ConfigureAwait(false);
+            }
+            else
+            {
+                BackupCorruptProfile(path);
+                result = new AppProfile { Name = profileName };
+                await SaveAsync(result, cancellationToken).ConfigureAwait(false);
+            }
+        }
 
-        var result = loaded ?? new AppProfile { Name = profileName };
         EnsureMinimumClients(result);
         return result;
     }
@@ -84,11 +100,38 @@ public sealed class JsonProfileStore : IProfileStore
         return Path.Combine(ProfilesDirectory, $"{safeName}.json");
     }
 
+    private static async Task<AppProfile> LoadFromPathAsync(string path, string profileName, CancellationToken cancellationToken)
+    {
+        await using var stream = File.OpenRead(path);
+        var loaded = await JsonSerializer.DeserializeAsync<AppProfile>(stream, SerializerOptions, cancellationToken)
+            .ConfigureAwait(false);
+        return loaded ?? new AppProfile { Name = profileName };
+    }
+
+    private static void BackupCorruptProfile(string path)
+    {
+        if (!File.Exists(path))
+        {
+            return;
+        }
+
+        var directory = Path.GetDirectoryName(path) ?? AppContext.BaseDirectory;
+        var name = Path.GetFileNameWithoutExtension(path);
+        var corruptPath = Path.Combine(directory, $"{name}.corrupt-{DateTimeOffset.Now:yyyyMMdd-HHmmss}.json");
+        File.Move(path, corruptPath, overwrite: true);
+    }
+
     private static void EnsureMinimumClients(AppProfile profile)
     {
         profile.Clients ??= [];
+        profile.ClientGroups ??= [];
+        EnsureClientGroups(profile);
         profile.PartyHeal ??= new PartyHealSettings();
         profile.PartyBuff ??= new PartyBuffSettings();
+        if (profile.ClientTemplate is not null)
+        {
+            EnsureClientDefaults(profile.ClientTemplate);
+        }
 
         for (var index = profile.Clients.Count + 1; index <= 3; index++)
         {
@@ -102,14 +145,7 @@ public sealed class JsonProfileStore : IProfileStore
                 client.Name = $"Client {client.Index}";
             }
 
-            client.Target ??= new WindowTargetSnapshot();
-            client.AutoAttack ??= new AutoAttackSettings();
-            client.PartyHeal ??= new PartyHealSettings();
-            client.PartyBuff ??= new PartyBuffSettings();
-            client.CaptchaGuard ??= CaptchaGuardSettings.CreateDefault();
-            client.Alerts ??= ClientAlertSettings.CreateDefault();
-            client.PartyHeal.Target = client.Target;
-            client.PartyBuff.Target = client.Target;
+            EnsureClientDefaults(client);
             EnsureCaptchaGuard(client.CaptchaGuard);
             EnsureAlerts(client.Alerts);
 
@@ -150,6 +186,57 @@ public sealed class JsonProfileStore : IProfileStore
             EnsurePartyHealMembers(client.PartyHeal);
             EnsurePartyBuffMembers(client.PartyBuff);
         }
+    }
+
+    private static void EnsureClientDefaults(ClientProfile client)
+    {
+        client.Name = string.IsNullOrWhiteSpace(client.Name) ? $"Client {Math.Max(1, client.Index)}" : client.Name;
+        client.Index = client.Index <= 0 ? 1 : client.Index;
+        client.Target ??= new WindowTargetSnapshot();
+        if (string.IsNullOrWhiteSpace(client.GroupName))
+        {
+            client.GroupName = ResolveDefaultGroupName(client.Index);
+        }
+
+        client.Hp ??= BarWatcherSettings.CreateHpDefault();
+        client.Mp ??= BarWatcherSettings.CreateMpDefault();
+        client.AutoAttack ??= new AutoAttackSettings();
+        client.PartyHeal ??= new PartyHealSettings();
+        client.PartyBuff ??= new PartyBuffSettings();
+        client.CaptchaGuard ??= CaptchaGuardSettings.CreateDefault();
+        client.Alerts ??= ClientAlertSettings.CreateDefault();
+        client.MacroSlots ??= [];
+        client.ClickSlots ??= [];
+        client.PartyHeal.Target = client.Target;
+        client.PartyBuff.Target = client.Target;
+    }
+
+    private static void EnsureClientGroups(AppProfile profile)
+    {
+        var defaults = new[]
+        {
+            new ClientGroupSettings { Name = "Farm", Notes = "Farm clientlari" },
+            new ClientGroupSettings { Name = "Support", Notes = "Heal/buff clientlari" },
+            new ClientGroupSettings { Name = "Test", Notes = "Deneme ve kalibrasyon" }
+        };
+
+        foreach (var item in defaults)
+        {
+            if (profile.ClientGroups.All(group => !string.Equals(group.Name, item.Name, StringComparison.OrdinalIgnoreCase)))
+            {
+                profile.ClientGroups.Add(item);
+            }
+        }
+    }
+
+    private static string ResolveDefaultGroupName(int index)
+    {
+        return index switch
+        {
+            2 => "Support",
+            3 => "Test",
+            _ => "Farm"
+        };
     }
 
     private static void EnsureAutoAttack(AutoAttackSettings settings)
@@ -207,6 +294,7 @@ public sealed class JsonProfileStore : IProfileStore
     private static void EnsureCaptchaGuard(CaptchaGuardSettings settings)
     {
         settings.ScanIntervalMs = Math.Clamp(settings.ScanIntervalMs <= 0 ? 1500 : settings.ScanIntervalMs, 500, 10000);
+        settings.MinimumTextLength = Math.Clamp(settings.MinimumTextLength <= 0 ? 3 : settings.MinimumTextLength, 1, 32);
         if (string.IsNullOrWhiteSpace(settings.Keywords)
             || string.Equals(settings.Keywords, "captcha;dogrulama;guvenlik;robot;insan;verification;security;human;code;kod", StringComparison.OrdinalIgnoreCase)
             || string.Equals(settings.Keywords, "uyari;mekanik;dogrulama;guvenlik;robot;insan;verification;security;human;code;kod", StringComparison.OrdinalIgnoreCase))

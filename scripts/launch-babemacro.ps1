@@ -47,7 +47,7 @@ function Save-UpdatePackage {
     }
 
     New-Item -ItemType Directory -Force -Path $stagingRoot | Out-Null
-    $fileName = "BabeMacro-$($Manifest.version).zip"
+    $fileName = "BabeMacro-$($Manifest.version).exe"
     $target = Join-Path $stagingRoot $fileName
     Invoke-WebRequest -Uri $Manifest.packageUrl -OutFile $target -TimeoutSec 60
 

@@ -40,6 +40,33 @@ public sealed class CaptchaGuardViewModel : ObservableObject
         }
     }
 
+    public int MinimumTextLength
+    {
+        get => Model.MinimumTextLength;
+        set
+        {
+            var safeValue = Math.Clamp(value, 1, 32);
+            if (Model.MinimumTextLength != safeValue)
+            {
+                Model.MinimumTextLength = safeValue;
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    public bool BringTargetToFront
+    {
+        get => Model.BringTargetToFront;
+        set
+        {
+            if (Model.BringTargetToFront != value)
+            {
+                Model.BringTargetToFront = value;
+                OnPropertyChanged();
+            }
+        }
+    }
+
     public string Keywords
     {
         get => Model.Keywords;
@@ -84,6 +111,8 @@ public sealed class CaptchaGuardViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(IsEnabled));
         OnPropertyChanged(nameof(ScanIntervalMs));
+        OnPropertyChanged(nameof(MinimumTextLength));
+        OnPropertyChanged(nameof(BringTargetToFront));
         OnPropertyChanged(nameof(Keywords));
         OnPropertyChanged(nameof(AreaText));
     }
